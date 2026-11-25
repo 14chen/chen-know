@@ -64,6 +64,16 @@ a:hover {
   text-decoration: underline;
 }
 
+/* 正文中由 linkify 生成的裸 URL 链接：跟随主题色，长链接不撑破容器 */
+.kb-external-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.kb-external-link:hover { color: var(--accent-hover); }
+
 button,
 input,
 select,

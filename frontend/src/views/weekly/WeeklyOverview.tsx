@@ -7,6 +7,7 @@ import { describeApiError, request } from '@/api/client'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { EmptyState } from '@/components/EmptyState'
+import { externalLinkLabel, linkify } from '@/components/Linkify'
 import { Skeleton } from '@/components/Skeleton'
 import type { ViewProps } from '@/views/types'
 
@@ -148,6 +149,12 @@ export default function WeeklyOverview({ ctx }: { ctx: ViewProps['ctx'] }) {
               <strong>{h.project.repo}</strong>
               {h.aiGenerated ? <Badge tone="success">AI 解读</Badge> : null}
             </div>
+            {h.project.url ? (
+              <a className="vw-weekly__projlink" href={h.project.url} target="_blank" rel="noopener noreferrer"
+                title={h.project.url} aria-label={`打开仓库：${externalLinkLabel(h.project.url)}`}>
+                打开仓库
+              </a>
+            ) : null}
             {h.project.weeklyStars != null ? (
               <p className="vw-weekly__delta">本周 +{h.project.weeklyStars.toLocaleString()} ⭐</p>
             ) : (
@@ -161,8 +168,13 @@ export default function WeeklyOverview({ ctx }: { ctx: ViewProps['ctx'] }) {
                 {h.project.forks != null ? `fork ${h.project.forks.toLocaleString()}` : null}
               </p>
             ) : null}
-            {h.whyItMatters ? <p>{h.whyItMatters}</p> : null}
-            {h.keyPoints.length ? <ul>{h.keyPoints.map((point) => <li key={point}>{point}</li>)}</ul> : null}
+            {h.whyItMatters ? <p>{linkify(h.whyItMatters, `why-${h.project.source}-${h.project.repo}`)}</p> : null}
+            {h.risks ? <p>{linkify(h.risks, `risk-${h.project.source}-${h.project.repo}`)}</p> : null}
+            {h.keyPoints.length ? (
+              <ul>{h.keyPoints.map((point, index) => (
+                <li key={`${point}-${index}`}>{linkify(point, `point-${h.project.source}-${h.project.repo}-${index}`)}</li>
+              ))}</ul>
+            ) : null}
             {h.project.noteId ? (
               <Button size="sm" variant="ghost" onClick={() => ctx.openNote(h.project.noteId!)}>打开笔记</Button>
             ) : null}
@@ -189,6 +201,19 @@ export default function WeeklyOverview({ ctx }: { ctx: ViewProps['ctx'] }) {
                 <span className="vw-weekly__projdelta">
                   {p.weeklyStars != null ? `+${p.weeklyStars.toLocaleString()}` : '新进榜'}
                 </span>
+                {p.url ? (
+                  <a
+                    className="vw-weekly__projlink"
+                    href={p.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={p.url}
+                    aria-label={`打开仓库：${externalLinkLabel(p.url)}`}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    打开仓库
+                  </a>
+                ) : null}
               </button>
             </li>
           ))}
@@ -210,7 +235,10 @@ export default function WeeklyOverview({ ctx }: { ctx: ViewProps['ctx'] }) {
             {selected.forks != null ? <p>fork：{selected.forks.toLocaleString()}</p> : null}
             {selected.language ? <p>语言：{selected.language}</p> : null}
             {selected.weeklyStars == null ? <p className="vw-weekly__faint">新进榜 · 基线建立中，下周起显示真实周增。</p> : null}
-            {selected.url ? <a className="vw-brief__link" href={selected.url} target="_blank" rel="noopener noreferrer">打开仓库</a> : null}
+            {selected.url ? (
+              <a className="vw-brief__link" href={selected.url} target="_blank" rel="noopener noreferrer"
+                title={selected.url} aria-label={`打开仓库：${externalLinkLabel(selected.url)}`}>打开仓库</a>
+            ) : null}
             {selected.noteId ? <div><Button size="sm" onClick={() => ctx.openNote(selected.noteId!)}>打开周报笔记</Button></div> : null}
           </>
         ) : null}

@@ -7,6 +7,7 @@ import { describeApiError, request } from '@/api/client'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { EmptyState } from '@/components/EmptyState'
+import { externalLinkLabel, linkify, linkifyList } from '@/components/Linkify'
 import { Skeleton } from '@/components/Skeleton'
 import type { ViewProps } from '@/views/types'
 
@@ -39,26 +40,40 @@ function ItemCard({ item, onOpen, feedback, onFeedback }: {
 }) {
   return (
     <li className="vw-brief__pick-card">
-      <button type="button" className="vw-brief__pick-main" onClick={onOpen}>
-        <span className="vw-brief__pick-head">
-          {item.engagement > 0 ? (
-            <Badge tone={item.engagementLevel >= 3 ? 'success' : 'neutral'}>
-              热度 {item.engagement}
-            </Badge>
+      {/* 链接必须是 button 的兄弟节点：a 嵌在 button 里是非法 HTML，点击行为不可靠 */}
+      <div className="vw-brief__pick-body">
+        <button type="button" className="vw-brief__pick-main" onClick={onOpen}>
+          <span className="vw-brief__pick-head">
+            {item.engagement > 0 ? (
+              <Badge tone={item.engagementLevel >= 3 ? 'success' : 'neutral'}>
+                热度 {item.engagement}
+              </Badge>
+            ) : null}
+            {item.corroboration > 1 ? (
+              <Badge tone="accent">{item.corroboration} 个来源报道</Badge>
+            ) : null}
+            <Badge tone={item.qualityScore >= 70 ? 'success' : 'neutral'}>{item.qualityScore} 分</Badge>
+            <Badge tone="neutral">{item.theme}</Badge>
+            <span className="vw-brief__faint">{item.source}</span>
+          </span>
+          <strong className="vw-brief__pick-title">{item.title}</strong>
+          {item.whyItMatters ? <span className="vw-brief__pick-why">{linkify(item.whyItMatters, 'card-why')}</span> : null}
+          {item.keyPoints.length > 0 ? (
+            <span className="vw-brief__pick-points">{linkifyList(item.keyPoints.slice(0, 3), 'card-point')}</span>
           ) : null}
-          {item.corroboration > 1 ? (
-            <Badge tone="accent">{item.corroboration} 个来源报道</Badge>
-          ) : null}
-          <Badge tone={item.qualityScore >= 70 ? 'success' : 'neutral'}>{item.qualityScore} 分</Badge>
-          <Badge tone="neutral">{item.theme}</Badge>
-          <span className="vw-brief__faint">{item.source}</span>
-        </span>
-        <strong className="vw-brief__pick-title">{item.title}</strong>
-        {item.whyItMatters ? <span className="vw-brief__pick-why">{item.whyItMatters}</span> : null}
-        {item.keyPoints.length > 0 ? (
-          <span className="vw-brief__pick-points">{item.keyPoints.slice(0, 3).join(' · ')}</span>
-        ) : null}
-      </button>
+        </button>
+        <a
+          className="vw-brief__pick-link"
+          href={item.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={item.url}
+          aria-label={`打开原文：${externalLinkLabel(item.url)}`}
+          onClick={(event) => event.stopPropagation()}
+        >
+          打开原文
+        </a>
+      </div>
       <span className="vw-brief__pick-actions">
         <button type="button" className={'vw-brief__fb' + (feedback === 'useful' ? ' is-on' : '')}
           aria-pressed={feedback === 'useful'} onClick={() => onFeedback('useful')}>有用</button>
@@ -275,16 +290,18 @@ export default function ItemsPanel({ ctx, runId }: { ctx: ViewProps['ctx']; runI
               <Button size="sm" variant="ghost" onClick={() => setSelected(null)}>关闭</Button>
             </div>
             <p className="vw-brief__faint">{selected.source} · {selected.theme} · 质量分 {selected.qualityScore}{selected.engagement > 0 ? ` · 热度 ${selected.engagement}` : ''}</p>
-            <p>{selected.summary}</p>
+            <p>{linkify(selected.summary, 'drawer-summary')}</p>
             {selected.keyPoints.length > 0 ? (
               <>
                 <h4>关键点</h4>
-                <ul>{selected.keyPoints.map((point) => <li key={point}>{point}</li>)}</ul>
+                <ul>{selected.keyPoints.map((point, index) => (
+                  <li key={`${point}-${index}`}>{linkify(point, `drawer-point-${index}`)}</li>
+                ))}</ul>
               </>
             ) : null}
-            {selected.whyItMatters ? <><h4>为什么值得看</h4><p>{selected.whyItMatters}</p></> : null}
+            {selected.whyItMatters ? <><h4>为什么值得看</h4><p>{linkify(selected.whyItMatters, 'drawer-why')}</p></> : null}
             {selected.topQuote ? (
-              <blockquote className="vw-brief__quote">社区高赞原话：{selected.topQuote}</blockquote>
+              <blockquote className="vw-brief__quote">社区高赞原话：{linkify(selected.topQuote, 'drawer-quote')}</blockquote>
             ) : null}
             {selected.sourceLinks && selected.sourceLinks.length > 0 ? (
               <>
@@ -297,8 +314,8 @@ export default function ItemsPanel({ ctx, runId }: { ctx: ViewProps['ctx']; runI
                     return (
                       <li key={index}>
                         {/^https?:\/\//i.test(href)
-                          ? <a href={href} target="_blank" rel="noopener noreferrer">{name}</a>
-                          : <span>{name}</span>}
+                          ? <a href={href} target="_blank" rel="noopener noreferrer" title={href}>{name === '来源' ? externalLinkLabel(href) : name}</a>
+                          : linkify(link, `source-${index}`)}
                       </li>
                     )
                   })}
@@ -311,7 +328,8 @@ export default function ItemsPanel({ ctx, runId }: { ctx: ViewProps['ctx']; runI
                 <ul>{selected.relatedTitles.map((title) => <li key={title}>《{title}》</li>)}</ul>
               </>
             ) : null}
-            <a className="vw-brief__link" href={selected.url} target="_blank" rel="noopener noreferrer">打开原文</a>
+            <a className="vw-brief__link" href={selected.url} target="_blank" rel="noopener noreferrer"
+              title={selected.url} aria-label={`打开原文：${externalLinkLabel(selected.url)}`}>打开原文</a>
             <div className="vw-brief__drawer-fb">
               <Button size="sm" onClick={() => void sendFeedback(selected, 'useful')}>有用</Button>
               <Button size="sm" variant="ghost" onClick={() => void sendFeedback(selected, 'not_interesting')}>不感兴趣</Button>

@@ -314,6 +314,15 @@
 .vw-weekly__delta { color: var(--success); font-weight: 700; }
 .vw-weekly__highlight ul, .vw-weekly__highlight p { margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .vw-weekly__highlight ul { padding-left: var(--sp-4); }
+.vw-weekly__projlink {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.vw-weekly__projlink:hover { color: var(--accent-hover); }
 .vw-weekly__spark { width: 180px; height: 40px; color: var(--accent); }
 .vw-weekly__themes { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .vw-weekly__themes button {
@@ -323,7 +332,7 @@
 .vw-weekly__themes button.is-active { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .vw-weekly__projlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .vw-weekly__projlist button {
-  display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: var(--sp-2);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); width: 100%; padding: var(--sp-2);
   border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .vw-weekly__projlist button:hover { background: var(--bg-muted); }
@@ -333,8 +342,9 @@
   position: fixed; inset: 0 0 0 auto; margin: 0; border: 0; padding: var(--sp-4);
   width: min(420px, 92vw); max-width: none; max-height: none; height: 100%;
   overflow-y: auto; color: var(--text); background: var(--surface); box-shadow: var(--shadow-md);
-  display: flex; flex-direction: column; gap: var(--sp-2);
 }
+/* 只在打开时覆盖 dialog 的 UA display:none；否则关闭的抽屉会盖住整页并拦截点击 */
+.vw-weekly__drawer[open] { display: flex; flex-direction: column; gap: var(--sp-2); }
 .vw-weekly__drawer::backdrop { background: rgb(0 0 0 / 32%); }
 .vw-weekly__drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-2); }
 .vw-weekly__drawer h3 { font-size: var(--fs-md); overflow-wrap: anywhere; }
@@ -343,6 +353,8 @@
   .vw-weekly__weekpick select { width: 100%; min-height: 44px; }
   .vw-weekly__themes button { min-height: 44px; }
   .vw-weekly__projlist button { min-height: 44px; }
+  .vw-weekly__projlink { min-height: 44px; display: inline-flex; align-items: center; }
+  .vw-weekly__projdelta { margin-left: 0; }
 }
 
 /* ---- 断点 ---- */
