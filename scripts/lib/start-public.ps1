@@ -20,7 +20,7 @@ $app = $null
 $tunnel = $null
 $publicUrl = $null
 
-Write-KbTitle '个人知识库 —— 公网启动（Cloudflare 临时隧道）'
+Write-KbTitle '橙知 —— 公网启动（Cloudflare 临时隧道）'
 
 $cloudflared = Get-KbCloudflaredPath
 if (-not (Test-Path $cloudflared)) {
@@ -44,7 +44,7 @@ try {
         Write-KbStep '-SkipApp：跳过启动应用，复用已在运行的服务。'
         if (-not (Test-KbPortInUse $port)) {
             Exit-KbWithError "端口 $port 上没有检测到服务，无法复用。" @(
-                '去掉 -SkipApp 参数重新运行，让脚本自己启动知识库。'
+                '去掉 -SkipApp 参数重新运行，让脚本自己启动橙知。'
             )
         }
     } else {

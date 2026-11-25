@@ -902,6 +902,7 @@ function NoteInfoRail({
   )
 }
 
+const APP_NAME = '橙知'
 const SIDEBAR_STORAGE_KEY = 'kb.sidebar'
 const EDITOR_WIDTH_KEY = 'kb.editorWidth'
 const READ_ZOOM_KEY = 'kb.read.zoom'
@@ -1104,8 +1105,8 @@ export function AppShell({ user, theme, onSelectTheme, onLoggedOut }: AppShellPr
   useEffect(() => {
     document.title =
       requested === 'notes' && notes.selectedTitle
-        ? `${notes.selectedTitle} · 知识库`
-        : `${activeView?.title ?? '知识库'} · 知识库`
+        ? `${notes.selectedTitle} · ${APP_NAME}`
+        : `${activeView?.title ?? APP_NAME} · ${APP_NAME}`
   }, [requested, notes.selectedTitle, activeView])
 
   /* ---- 详情页：记住「从搜索点进来」的来源，供面包屑回跳 ------------- */
@@ -1658,7 +1659,7 @@ export function AppShell({ user, theme, onSelectTheme, onLoggedOut }: AppShellPr
 
       <main className="kb-main">
         <Topbar
-          viewTitle={activeView?.title ?? '知识库'}
+          viewTitle={activeView?.title ?? APP_NAME}
           noteTitle={activeViewId === 'notes' ? notes.selectedTitle || null : null}
           showSaveStatus={activeViewId === 'notes' && selectedId !== null && !notes.noteLoading}
           saveState={notes.saveState}

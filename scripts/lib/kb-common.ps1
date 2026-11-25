@@ -27,7 +27,7 @@ if (Test-Path $script:KbLocalEnvPath) {
     }
 }
 # 默认端口。可用 `start.cmd -Port 8081` 覆盖 —— 8080 常被别的服务占用，
-# 硬编码会让知识库根本起不来（优先读 $env:KBPORT，其次 -Port，最后 8080）。
+# 硬编码会让橙知根本起不来（优先读 $env:KBPORT，其次 -Port，最后 8080）。
 $script:KbPort = 8080
 if ($env:KBPORT) {
     $parsed = 0
@@ -173,7 +173,7 @@ function Assert-KbPortFree([int]$Port) {
     $detail = ''
     if ($owner) { $detail = "，占用进程：$owner" }
     Exit-KbWithError "端口 $Port 已被占用$detail。" @(
-        "说明：可能已经有一个知识库在运行，或者别的程序占用了 $Port。",
+        "说明：可能已经有一个橙知在运行，或者别的程序占用了 $Port。",
         "先访问 http://127.0.0.1:$Port 看看是不是已经开着了；",
         "如果确实要重新启动，先关掉那个窗口，或在任务管理器里结束占用 $Port 的进程。",
         "确认占用的进程：在 PowerShell 里执行  Get-NetTCPConnection -LocalPort $Port -State Listen"

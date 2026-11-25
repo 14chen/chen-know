@@ -1,7 +1,7 @@
 {
-  "name": "知识库",
-  "short_name": "知识库",
-  "description": "本地优先的 Markdown 笔记与双向链接知识库",
+  "name": "橙知",
+  "short_name": "橙知",
+  "description": "橙知 —— 本地优先的 Markdown 笔记与双向链接知识库",
   "lang": "zh-CN",
   "start_url": "/",
   "scope": "/",

@@ -13,7 +13,7 @@ param([switch]$DryRun)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'kb-common.ps1')
 
-Write-KbTitle '个人知识库 —— 备份'
+Write-KbTitle '橙知 —— 备份'
 
 $dataDir = Get-KbDataDir
 $dbFile = Join-Path $dataDir 'kb.db'
@@ -135,7 +135,7 @@ foreach ($file in $files) {
 }
 Write-Host ''
 Write-Host '  怎么恢复：' -ForegroundColor White
-Write-Host '    1) 关闭知识库（关掉启动窗口）；' -ForegroundColor White
+Write-Host '    1) 关闭橙知（关掉启动窗口）；' -ForegroundColor White
 Write-Host "    2) 把备份目录里的内容（kb.db、kb.db-wal、kb.db-shm、uploads\）拷回 $dataDir；" -ForegroundColor White
 Write-Host '    3) 重新运行 scripts\start.cmd。' -ForegroundColor White
 Write-Host ''

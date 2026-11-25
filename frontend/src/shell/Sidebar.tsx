@@ -117,7 +117,7 @@ export function Sidebar({
           <span className="kb-sidebar__brand-icon">
             <IconBook size={15} />
           </span>
-          知识库
+          橙知
         </span>
         <Button variant="icon" onClick={onCollapse} aria-label="收起左栏" title="收起左栏">
           <IconPanelLeft size={17} />

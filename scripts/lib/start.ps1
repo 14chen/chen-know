@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'kb-common.ps1')
 if ($Port -gt 0) { Set-KbPort $Port }
 
-Write-KbTitle '个人知识库 —— 本机 / 局域网启动'
+Write-KbTitle '橙知 —— 本机 / 局域网启动'
 Write-KbNote "端口：$(Get-KbPort)（可用 -Port 或环境变量 KBPORT 改）"
 
 # 1) 端口先查：被占用时不要浪费几分钟去构建

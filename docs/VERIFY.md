@@ -383,7 +383,7 @@ powershell -File tools\verify\frontend-admin\verify.ps1 -Backend http://127.0.0.
 | 3 | **登录页完全没有注册入口**（能力回退） | **全新安装无法从界面创建第一个账号**；邀请码功能整条链路断掉（管理端能生成、前端无处填写） | 第二轮 React 重构漏掉了注册 UI —— 旧零构建版 `main.js` 有 29 处「注册」。**契约 FULL.md 没把注册列进验收，Lead 有责任** |
 | 4 | **容器上传上限与文档承诺矛盾** | 任何超过 20 MB 的导出 ZIP 根本导不回来 | `max-file-size=20MB` vs `ImportService` 声称支持解压后 200 MB |
 | 5 | **启动器不校验 jar 可运行性** | 一次失败的构建会留下一个 1 MB 的「假 jar」（无 `BOOT-INF/`），启动器会当成「已就绪」拿去启动，报一个与真实原因无关的错 | `Get-KbJarPath` 只按文件名判断存在性 |
-| 6 | **所有 `.cmd` 是 LF 换行** | `打开知识库.cmd` 直接崩（报 `'o' is not recognized`，实为 `@echo off` 被拆开） | `cmd.exe` 需要 CRLF；实测 LF-only + BOM/无 BOM 都会崩 |
+| 6 | **所有 `.cmd` 是 LF 换行** | `打开橙知.cmd` 直接崩（报 `'o' is not recognized`，实为 `@echo off` 被拆开） | `cmd.exe` 需要 CRLF；实测 LF-only + BOM/无 BOM 都会崩 |
 
 ## 本轮 Lead 自身的失误（记录在案）
 

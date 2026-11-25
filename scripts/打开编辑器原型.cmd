@@ -15,7 +15,7 @@ exit /b 0
 echo.
 echo   [x] 服务还没启动（127.0.0.1:8080 没有响应）。
 echo.
-echo   请先双击同目录下的  start.cmd  启动知识库，等它打印出访问地址后，
+echo   请先双击同目录下的  start.cmd  启动橙知，等它打印出访问地址后，
 echo   再回来双击本文件。
 echo.
 pause

@@ -30,7 +30,7 @@ function Section([string]$Name) {
 function Size-MB([long]$Bytes) { '{0:N1} MB' -f ($Bytes / 1MB) }
 
 Write-Host ''
-Write-Host '=== 知识库体检（只读） ===' -ForegroundColor White
+Write-Host '=== 橙知体检（只读） ===' -ForegroundColor White
 Write-Host ('  仓库: ' + $script:KbRepoRoot)
 
 # ---------------------------------------------------------------- 1. 版本控制
@@ -73,11 +73,11 @@ else { Result WARN 'node 不在 PATH，前端无法构建（仅后端运行时�
 
 $listening = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
 if ($listening.Count -eq 0) {
-    Result OK ('端口 ' + $Port + ' 空闲，知识库当前未运行')
+    Result OK ('端口 ' + $Port + ' 空闲，橙知当前未运行')
 } else {
     $owner = $listening[0].OwningProcess
     $pname = (Get-Process -Id $owner -ErrorAction SilentlyContinue).ProcessName
-    Result WARN ('端口 ' + $Port + ' 已被占用：PID ' + $owner + '（' + $pname + '）—— 若知识库已在运行属正常，否则换端口 start.cmd -Port 8081')
+    Result WARN ('端口 ' + $Port + ' 已被占用：PID ' + $owner + '（' + $pname + '）—— 若橙知已在运行属正常，否则换端口 start.cmd -Port 8081')
 }
 
 # ---------------------------------------------------------------- 3. 数据与备份

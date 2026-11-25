@@ -187,7 +187,7 @@ export function LoginPage({ theme, onToggleTheme, onSuccess }: LoginPageProps) {
             <IconBook size={22} />
           </span>
           <div>
-            <h1 className="kb-login__title">知识库</h1>
+            <h1 className="kb-login__title">橙知</h1>
             <p className="kb-login__subtitle">{mode === 'login' ? '登录后开始书写' : '创建一个账号开始记录'}</p>
           </div>
         </div>

@@ -1,4 +1,4 @@
-/* 知识库 Service Worker —— 手写，无第三方依赖（不引 workbox） */
+/* 橙知 Service Worker —— 手写，无第三方依赖（不引 workbox） */
 'use strict'
 
 const SHELL_PREFIX = 'kb-shell-'
