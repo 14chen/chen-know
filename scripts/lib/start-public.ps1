@@ -53,7 +53,15 @@ try {
         $jar = Build-KbIfNeeded
 
         Write-KbStep '启动应用 ...'
-        $app = Start-KbChild -FilePath $javaExe -ArgumentList @('-jar', $jar, "--server.port=$port") `
+        # 与 scripts\lib\start.ps1 保持一致：显式传端口与 DeepL key。
+        # 环境变量 KB_BRIEFING_DEEPL_KEY 被 Spring 宽松绑定成 kb.briefing.deepl.key，
+        # 与实际的 kb.briefing.deepl-key 对不上，必须作为属性直接传。
+        $javaArgs = @('-jar', $jar, "--server.port=$port")
+        if ($env:KB_BRIEFING_DEEPL_KEY) {
+            $javaArgs += "--kb.briefing.deepl-key=$($env:KB_BRIEFING_DEEPL_KEY)"
+            Write-KbNote '已带上 DeepL 翻译 key（来自 .kb-local.env）'
+        }
+        $app = Start-KbChild -FilePath $javaExe -ArgumentList $javaArgs `
                 -OutLog (Join-Path $runtime 'app.log') -ErrLog (Join-Path $runtime 'app.err.log')
         [void](Add-KbProcessToJobGuard -Process $app -JobHandle $jobGuard)
         Write-KbOk "应用已启动（PID $($app.Id)），日志：$(Join-Path $runtime 'app.log')"

@@ -96,6 +96,23 @@ class WeeklyTrendApiTest {
     }
 
     @Test
+    @DisplayName("项目档案端点：带 source+repo 返回该档案，缺参数返回空列表")
+    void profilesEndpoint() throws Exception {
+        jdbc.update("INSERT INTO weekly_project_profiles (space_id, source, repo, first_seen_week,"
+                        + " last_seen_week, consecutive_weeks, best_weekly_growth, updated_at)"
+                        + " VALUES (?, 'github', 'a/repo', '2026-W46', '2026-W47', 2, 120, ?)",
+                spaceId, "2026-11-22T00:00:00Z");
+        mockMvc.perform(get("/api/weekly/profiles").param("source", "github").param("repo", "a/repo")
+                        .session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].consecutiveWeeks").value(2));
+        mockMvc.perform(get("/api/weekly/profiles").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
     @DisplayName("星增序列来自真实相邻快照：首点无 delta，后续为差值")
     void starHistoryUsesAdjacentSnapshots() throws Exception {
         jdbc.update("INSERT INTO repo_star_snapshots (space_id, source, repo, stars, captured_at) VALUES"

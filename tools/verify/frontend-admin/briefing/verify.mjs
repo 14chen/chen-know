@@ -68,10 +68,17 @@ async function run() {
 
     /* ---------- P1 条目面板 ---------- */
     await page.waitFor('document.querySelectorAll(".vw-brief__pick-card").length >= 5', { timeout: 15000 })
-    check('今日必读：只展示质量分 ≥70 的最多 5 条', (await count('.vw-brief__pick-card')) >= 5 && /今日必读/.test(await text()), 'cards=' + (await count('.vw-brief__pick-card')))
+    const topInfo = JSON.parse(await b('(function(){var s=document.querySelector(".vw-brief__card");var cards=s?[...s.querySelectorAll(".vw-brief__pick-card")]:[];var scores=cards.map(function(c){var x=[...c.querySelectorAll(".kb-badge")].find(function(b){return /\\d+ 分/.test(b.textContent)});return x?parseInt(x.textContent,10):0});return JSON.stringify({n:cards.length,scores:scores})})()'))
+    check('今日必读：恰好 5 条且质量分均 ≥70',
+      topInfo.n === 5 && topInfo.scores.length === 5 && topInfo.scores.every((s) => s >= 70),
+      JSON.stringify(topInfo))
+    const titlesBefore = await b('JSON.stringify([...document.querySelectorAll(".vw-brief__pick-card .vw-brief__pick-title")].map(function(x){return x.textContent.trim()}))')
     await b('(function(){var btns=document.querySelectorAll(".vw-brief__themes button");var t=Array.prototype.find.call(btns,function(x){return x.textContent.trim()==="研究"});if(!t)return false;t.click();return true})()')
     await sleep(500)
-    check('主题筛选：切到「研究」后列表变化', /研究/.test(await text()), (await text()).slice(0, 160))
+    const titlesAfter = await b('JSON.stringify([...document.querySelectorAll(".vw-brief__pick-card .vw-brief__pick-title")].map(function(x){return x.textContent.trim()}))')
+    const pressed = await b('(function(){var t=Array.prototype.find.call(document.querySelectorAll(".vw-brief__themes button"),function(x){return x.textContent.trim()==="研究"});return !!(t && t.getAttribute("aria-pressed")==="true")})()')
+    check('主题筛选：切到「研究」后卡片集合变化且 aria-pressed 同步',
+      titlesBefore !== titlesAfter && pressed, 'changed=' + (titlesBefore !== titlesAfter) + ' pressed=' + pressed)
     await b('(function(){var t=Array.prototype.find.call(document.querySelectorAll(".vw-brief__themes button"),function(x){return x.textContent.trim()==="全部"});if(t)t.click();return true})()')
     await sleep(400)
     await resetCalls()

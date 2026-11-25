@@ -391,15 +391,17 @@ CREATE TABLE IF NOT EXISTS briefing_cache (
 > ⚠️ `briefing_cache` 的 `attachment_id` **不是外键**（没有 `REFERENCES`），删附件不会级联清理缓存行；读缓存时要容忍 `attachment_id` 指向已删附件，回落为无图。
 > ⚠️ `translation_failed=1` 的条目只算「文章页/配图缓存」，翻译阶段不会命中它；成功后由统一回写点清掉标志。两列均由 `SchemaMigrator.ensureColumn` 幂等补到老库。
 
-### 5.5 迁移后的表清单（实测，2026-10-28）
+### 5.5 迁移后的表清单（实测，2026-11-25）
 
 | 来源 | 张数 | 表 |
 |---|---|---|
 | `backend/src/main/resources/db/schema.sql` | 12 表 + 1 虚表 | users, invites, spaces, folders, notes, note_versions, tags, note_tags, links, attachments, activities, settings + notes_fts（FTS5 虚表） |
-| `SchemaMigrator.BRIEFING_DDL` | 6 | briefing_runs, briefing_seen, archive_runs, repo_star_snapshots, weekly_runs, briefing_cache |
-| **合计 DDL 语句** | **32** | 26 条（12 表 + 1 虚表 + 3 触发器 + 10 索引）+ 6 张追加表 |
+| `SchemaMigrator` 追加表 | 15 | briefing_runs, briefing_seen, briefing_cache, briefing_items, briefing_feedback, archive_runs, repo_star_snapshots, content_quality, ai_analysis, weekly_runs, weekly_project_weeks, weekly_project_profiles, run_progress, run_metrics, source_health |
+| **合计表** | **32** | 12 业务表 + 15 追加表 + notes_fts 及其 4 张影子表（`*_data` / `*_idx` / `*_docsize` / `*_config`） |
+| **合计 DDL 语句** | **51** | schema.sql 26 条（12 表 + 1 虚表 + 3 触发器 + 10 索引）+ SchemaMigrator 25 条（15 表 + 10 索引） |
 
-> 早期文档（`VERIFY.md:1053`）写「29 条（原 26 + 简报表 3）」已过时：追加表从 3 增到 6。
+> 两个 partial unique index `uq_briefing_running` / `uq_weekly_running`（`WHERE status = 'running'`）保证同一 space 同一模块同时最多一个运行中的 run，DB 层兜住重复提交。
+> 早期文档写「29 条（原 26 + 简报表 3）」、后来写「32 条」均已过时，以本表为准。
 ---
 
 ## 6. 优化轮新增的表（2026-10-27，全部为追加式 DDL，不改既有表）
@@ -450,8 +452,25 @@ CREATE TABLE IF NOT EXISTS briefing_cache (
 ~~~
 users spaces notes folders tags note_tags note_versions links attachments activities settings
 invites notes_fts notes_fts_data notes_fts_idx notes_fts_docsize notes_fts_config
-briefing_runs briefing_seen briefing_cache
-weekly_runs repo_star_snapshots archive_runs
+briefing_runs briefing_seen briefing_cache briefing_items briefing_feedback
+weekly_runs repo_star_snapshots archive_runs weekly_project_weeks weekly_project_profiles
+content_quality ai_analysis run_progress run_metrics source_health
 ~~~
 
-共 **24 张表**。
+共 **32 张表**（12 业务表 + 15 追加表 + 5 张 FTS 表）。
+
+### 6.6 体验/分析轮新增的 9 张表（2026-11）
+
+| 表 | 用途 | 关键约束 |
+|---|---|---|
+| `briefing_items` | 简报条目落库（质量分、主题、接受状态、热度、HN 原话） | `run_id` 关联 `briefing_runs`；分页 total 走真实 `COUNT(*)` |
+| `briefing_feedback` | 用户对条目的「有用 / 不感兴趣」反馈 | PK `(space_id, user_id, url)`，重复反馈覆盖 |
+| `content_quality` | 内容质量分缓存（分数 + 原因） | PK `(space_id, module, target_key)` |
+| `ai_analysis` | 结构化 AI 分析结果缓存，`content_hash` 变化才重算 | PK 同上 |
+| `weekly_project_weeks` | 每个 ISO 周的项目排名快照 | `(space_id, iso_week, rank)` 索引 |
+| `weekly_project_profiles` | 跨周项目档案（首次/最近出现、连续周数、最佳周增） | PK `(space_id, source, repo)` |
+| `run_progress` | 异步 run 的进度（stage/done/total/cancelled） | PK `(space_id, module, run_id)` |
+| `run_metrics` | run 指标与各阶段耗时（ops 页跳过源统计依赖它） | `(space_id, module, created_at)` 索引 |
+| `source_health` | 每源连续失败次数，供跳过已知不可达源 | PK `(space_id, module, source_id)` |
+
+> 以上全部为追加式 DDL（`CREATE TABLE IF NOT EXISTS`），不改既有表，也不改 note / 周报笔记正文格式。

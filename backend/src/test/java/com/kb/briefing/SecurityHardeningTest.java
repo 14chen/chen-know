@@ -40,6 +40,20 @@ class SecurityHardeningTest {
     }
 
     @Test
+    @DisplayName("DNS 校验开启时，解析到回环的域名也被拒绝（测试默认关闭该分支）")
+    void ssrfDnsResolutionBranch() {
+        BriefingUrls.setDnsCheckEnabled(true);
+        try {
+            assertFalse(BriefingUrls.isPublicHttpUrl("http://localhost/secret"),
+                    "localhost 解析到回环，开启 DNS 校验后必须拒绝");
+            assertTrue(BriefingUrls.isPublicHttpUrl("http://8.8.8.8/index"),
+                    "公网地址仍应放行");
+        } finally {
+            BriefingUrls.setDnsCheckEnabled(false);
+        }
+    }
+
+    @Test
     @DisplayName("simhash：同一件事的改写被判近重复，不同事不误判")
     void semanticDedupe() {
         SemanticDeduper deduper = new SemanticDeduper();

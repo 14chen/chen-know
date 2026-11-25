@@ -508,6 +508,23 @@ class BriefingApiTest {
     }
 
     @Test
+    @DisplayName("反馈入参校验：空 url 与非法 feedback 都返回 400 且不写库")
+    void feedbackRejectsInvalidInput() throws Exception {
+        mockMvc.perform(post("/api/briefing/items/feedback").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"  \",\"feedback\":\"useful\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/briefing/items/feedback").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"https://example.com/x\",\"feedback\":\"spam\"}"))
+                .andExpect(status().isBadRequest());
+        Integer rows = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM briefing_feedback WHERE space_id = ? AND url IN ('  ', 'https://example.com/x')",
+                Integer.class, spaceId);
+        assertEquals(0, rows, "非法反馈不得入库");
+    }
+
+    @Test
     @DisplayName("HN 高赞原话落库并经 API 暴露（去标签，不写进 note 正文）")
     void topCommentQuoteIsPersisted() throws Exception {
         resetSeen();
