@@ -55,7 +55,8 @@ public class BriefingExperienceController {
         int pageSize = PageResponse.normalizeSize(size);
         List<BriefingItem> result = items.list(principal.spaceId(), runId, theme, minScore, q,
                 pageNumber, pageSize);
-        return PageResponse.of(result, pageNumber, pageSize, result.size());
+        int total = items.count(principal.spaceId(), runId, theme, minScore, q);
+        return PageResponse.of(result, pageNumber, pageSize, total);
     }
 
     @PostMapping("/items/feedback")

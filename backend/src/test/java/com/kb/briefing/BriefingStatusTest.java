@@ -41,8 +41,8 @@ class BriefingStatusTest {
     }
 
     @Test
-    @DisplayName("没有可跑的源（全被跳过）→ success")
-    void nothingAttemptedIsSuccess() {
-        assertEquals("success", BriefingService.decideStatus(0, 0));
+    @DisplayName("没有可跑的源（全被跳过/冷却）→ failed，不写空简报冒充成功、当天仍可重试")
+    void nothingAttemptedIsFailure() {
+        assertEquals("failed", BriefingService.decideStatus(0, 0));
     }
 }

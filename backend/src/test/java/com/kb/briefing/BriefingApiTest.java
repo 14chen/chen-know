@@ -181,7 +181,7 @@ class BriefingApiTest {
         String markdown = jdbc.queryForObject("SELECT content FROM notes WHERE id = ?", String.class, noteId);
         assertTrue(markdown.startsWith("# AI 简报 2026-10-18"), markdown);
         assertTrue(markdown.contains("## 国外 · 一手") && markdown.contains("### OpenAI"), markdown);
-        assertTrue(markdown.contains("链接：<https://openai.com/news/1>"), "每条都要有原始链接: " + markdown);
+        assertTrue(markdown.contains("链接：https://openai.com/news/1"), "每条都要有原始链接: " + markdown);
         assertTrue(markdown.contains("#### 1. "), "每条标题单独成行: " + markdown);
         assertTrue(markdown.contains("· 128 分"), "HN 要带分数: " + markdown);
         assertFalse(markdown.contains("<p>") || markdown.contains("<b>") || markdown.contains("<a "),
@@ -264,7 +264,7 @@ class BriefingApiTest {
         String markdown = jdbc.queryForObject("SELECT content FROM notes WHERE id = ?", String.class, noteId);
         assertTrue(markdown.contains("### 本次未取到"), markdown);
         assertTrue(markdown.contains("- Anthropic：HTTP 403（fake）"), markdown);
-        assertTrue(markdown.contains("链接：<https://openai.com/news/1>"), "其余源照常: " + markdown);
+        assertTrue(markdown.contains("链接：https://openai.com/news/1"), "其余源照常: " + markdown);
     }
 
     @Test
@@ -453,8 +453,14 @@ class BriefingApiTest {
         mockMvc.perform(get("/api/briefing/items").param("runId", String.valueOf(runId)).session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(15))
+                .andExpect(jsonPath("$.total").value(15))
                 .andExpect(jsonPath("$.items[0].qualityScore").exists())
                 .andExpect(jsonPath("$.items[0].theme").exists());
+        mockMvc.perform(get("/api/briefing/items").param("runId", String.valueOf(runId))
+                        .param("page", "2").param("size", "10").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(15))
+                .andExpect(jsonPath("$.items.length()").value(5));
         mockMvc.perform(get("/api/briefing/runs/" + runId).session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(15));
@@ -565,6 +571,7 @@ class BriefingApiTest {
     @Test
     @DisplayName("缓存：同一 URL 第二次富化不再抓文章页、不再重复下载配图")
     void enrichmentIsCached() {
+        CLOCK.set("2026-10-18T04:00:00Z");
         // 独占 URL + 独占图片，避免与其他用例的缓存互相干扰
         String probeUrl = "https://openai.com/news/cache-probe";
         String probeImage = "https://cdn.example.com/cache-probe.png";
@@ -584,8 +591,15 @@ class BriefingApiTest {
 
         java.util.Map<String, BriefingEnricher.Enrichment> first = enricher.enrichAll(principal, List.of(target));
         long articlesAfterFirst = TRANSPORT.requested.stream().filter(probeUrl::equals).count();
+        String updatedAfterFirst = jdbc.queryForObject(
+                "SELECT updated_at FROM briefing_cache WHERE space_id = ? AND url = ?",
+                String.class, spaceId, probeUrl);
+        CLOCK.set("2026-10-19T04:00:00Z");   // 前进一天：纯缓存命中不应刷新 TTL
         java.util.Map<String, BriefingEnricher.Enrichment> second = enricher.enrichAll(principal, List.of(target));
         long articlesAfterSecond = TRANSPORT.requested.stream().filter(probeUrl::equals).count();
+        String updatedAfterSecond = jdbc.queryForObject(
+                "SELECT updated_at FROM briefing_cache WHERE space_id = ? AND url = ?",
+                String.class, spaceId, probeUrl);
 
         assertEquals(articlesBefore + 1, articlesAfterFirst, "第一次应抓一次文章页");
         assertEquals(articlesAfterFirst, articlesAfterSecond, "第二次命中缓存，不再抓文章页");
@@ -594,6 +608,8 @@ class BriefingApiTest {
         int attachmentsAfter = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM attachments WHERE space_id = ?", Integer.class, spaceId);
         assertEquals(attachmentsBefore + 1, attachmentsAfter, "配图只落库一次");
+        assertEquals(updatedAfterFirst, updatedAfterSecond,
+                "纯缓存命中不得刷新 updated_at，否则 TTL 永不过期、热点行也永不被清理");
     }
 
     @Test

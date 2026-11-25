@@ -22,8 +22,9 @@ public class StructuredAnalysisService {
     private final AnalysisProperties properties;
     private final AnalysisClient client;
     private final AnalysisCache cache;
-    private final AtomicInteger used = new AtomicInteger();
-    private volatile AnalysisUsage usage = AnalysisUsage.EMPTY;
+    /** 预算与用量按 run 所在线程隔离：并发的 briefing/weekly 不会互相清零、也不会归错成本。 */
+    private final ThreadLocal<AtomicInteger> used = ThreadLocal.withInitial(AtomicInteger::new);
+    private final ThreadLocal<AnalysisUsage> usage = ThreadLocal.withInitial(() -> AnalysisUsage.EMPTY);
 
     public StructuredAnalysisService(AnalysisProperties properties, AnalysisClient client, AnalysisCache cache) {
         this.properties = properties;
@@ -33,13 +34,13 @@ public class StructuredAnalysisService {
 
     /** 每次简报/周报运行开始时调用，重置成本预算计数。 */
     public void beginRun() {
-        used.set(0);
-        usage = AnalysisUsage.EMPTY;
+        used.set(new AtomicInteger());
+        usage.set(AnalysisUsage.EMPTY);
     }
 
     /** 当前 run 累计的 AI 用量（未配置 AI 时为 EMPTY）。 */
     public AnalysisUsage usage() {
-        return usage;
+        return usage.get();
     }
 
     public Optional<AnalysisResult> analyze(long spaceId, String module, String targetKey,
@@ -47,7 +48,8 @@ public class StructuredAnalysisService {
         if (!properties.isEnabled() || "none".equals(properties.getProvider())) {
             return Optional.empty();
         }
-        if (used.get() >= properties.getMaxItemsPerRun()) {
+        AtomicInteger counter = used.get();
+        if (counter.get() >= properties.getMaxItemsPerRun()) {
             return Optional.empty();
         }
         String hash = hash(request);
@@ -56,10 +58,11 @@ public class StructuredAnalysisService {
         if (cached.isPresent()) {
             return cached;
         }
+        // 先占额度再发请求：失败/重试也计入预算，避免坏端点把整轮拖成 N×重试超时
+        counter.incrementAndGet();
         Optional<AnalysisResult> result;
         try {
             result = client.analyze(request);
-            usage = usage.add(client.lastUsage());
         } catch (RuntimeException e) {
             log.warn("AI 分析客户端异常，跳过本条: {}", e.getClass().getSimpleName());
             return Optional.empty();
@@ -67,7 +70,8 @@ public class StructuredAnalysisService {
         if (result.isEmpty()) {
             return Optional.empty();   // 失败不写缓存，下一轮仍可重试
         }
-        used.incrementAndGet();
+        // 只有成功产出才累计 token；失败重试的用量不参与成本估算
+        usage.set(usage.get().add(client.lastUsage()));
         cache.save(spaceId, module, targetKey, hash, client.providerName(), properties.getModel(),
                 result.get(), Times.format(Instant.now()));
         return result;

@@ -151,10 +151,13 @@ public class BriefingEnricher {
             String remote = finalResult.imageRemote() != null
                     ? finalResult.imageRemote()
                     : (previous == null ? null : previous.imageUrl());
-            cache.save(principal.spaceId(), target.url(),
-                    new BriefingCache.Entry(finalResult.displayTitle(), finalResult.displaySummary(), remote,
-                            finalResult.attachmentId(), finalResult.translationFailed()),
-                    now);
+            BriefingCache.Entry next = new BriefingCache.Entry(finalResult.displayTitle(),
+                    finalResult.displaySummary(), remote, finalResult.attachmentId(),
+                    finalResult.translationFailed());
+            // 纯缓存命中不写 updated_at：否则热点 URL 永不过期、也永不被保留期清理
+            if (previous == null || !sameContent(previous, next)) {
+                cache.save(principal.spaceId(), target.url(), next, now);
+            }
         }
 
         int untranslated = (int) results.values().stream()
@@ -163,6 +166,14 @@ public class BriefingEnricher {
                 targets.size(), cached.size(), translated.get(), pages.get(), images.get(), untranslated,
                 System.currentTimeMillis() - started);
         return results;
+    }
+
+    private static boolean sameContent(BriefingCache.Entry a, BriefingCache.Entry b) {
+        return java.util.Objects.equals(a.titleZh(), b.titleZh())
+                && java.util.Objects.equals(a.summaryZh(), b.summaryZh())
+                && java.util.Objects.equals(a.imageUrl(), b.imageUrl())
+                && java.util.Objects.equals(a.attachmentId(), b.attachmentId())
+                && a.translationFailed() == b.translationFailed();
     }
 
     private interface PhaseTask {

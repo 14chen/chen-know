@@ -43,6 +43,7 @@ class StructuredAnalysisServiceTest {
 
     private static final class FakeClient implements AnalysisClient {
         int calls;
+        AnalysisUsage lastUsage = AnalysisUsage.EMPTY;
         Optional<AnalysisResult> next = Optional.of(new AnalysisResult("一句话", java.util.List.of("点一"),
                 null, null, java.util.List.of(), 0.8, java.util.List.of()));
 
@@ -50,6 +51,11 @@ class StructuredAnalysisServiceTest {
         public Optional<AnalysisResult> analyze(AnalysisRequest request) {
             calls++;
             return next;
+        }
+
+        @Override
+        public AnalysisUsage lastUsage() {
+            return lastUsage;
         }
 
         @Override
@@ -121,6 +127,58 @@ class StructuredAnalysisServiceTest {
         service.analyze(1L, "briefing", "u2", new AnalysisRequest("t2", "s2", "openai"));
         assertTrue(service.analyze(1L, "briefing", "u3", new AnalysisRequest("t3", "s3", "openai")).isEmpty());
         assertEquals(2, fake.calls);
+    }
+
+    @Test
+    @DisplayName("失败请求也消耗预算，防止反复重试拖垮整轮")
+    void failedAttemptsConsumeBudget() {
+        FakeClient fake = new FakeClient();
+        fake.next = Optional.empty();
+        AnalysisProperties oneItem = props();
+        oneItem.setMaxItemsPerRun(1);
+        StructuredAnalysisService service = new StructuredAnalysisService(oneItem, fake, cache);
+        service.beginRun();
+        assertTrue(service.analyze(1L, "briefing", "u1", new AnalysisRequest("t1", "s1", "openai")).isEmpty());
+        assertTrue(service.analyze(1L, "briefing", "u2", new AnalysisRequest("t2", "s2", "openai")).isEmpty());
+        assertEquals(1, fake.calls, "maxItemsPerRun=1：失败也应占一个额度");
+    }
+
+    @Test
+    @DisplayName("失败重试的 token 不计入用量")
+    void failedAttemptsDoNotInflateUsage() {
+        FakeClient fake = new FakeClient();
+        fake.next = Optional.empty();
+        fake.lastUsage = new AnalysisUsage(1, 500, 100);
+        StructuredAnalysisService service = new StructuredAnalysisService(props(), fake, cache);
+        service.beginRun();
+        service.analyze(1L, "briefing", "u1", new AnalysisRequest("t", "s", "openai"));
+        assertEquals(AnalysisUsage.EMPTY, service.usage(), "失败没有产出，不应计入 token");
+    }
+
+    @Test
+    @DisplayName("并发 run 各自持有预算，一个 beginRun 不清除另一个 run 的计数")
+    void concurrentRunsKeepSeparateBudgets() throws Exception {
+        FakeClient fake1 = new FakeClient();
+        FakeClient fake2 = new FakeClient();
+        StructuredAnalysisService s1 = new StructuredAnalysisService(props(), fake1, cache);
+        StructuredAnalysisService s2 = new StructuredAnalysisService(props(), fake2, cache);
+        // 同一个服务实例被两个并发 run 使用（真实场景：briefing 与 weekly 并发）
+        // max=1：若是全局预算，后一次 analyze 会被前一次 run 占满额度而返回 empty
+        AnalysisProperties oneItem = props();
+        oneItem.setMaxItemsPerRun(1);
+        StructuredAnalysisService shared = new StructuredAnalysisService(oneItem, fake1, cache);
+        Thread other = new Thread(() -> {
+            shared.beginRun();
+            shared.analyze(2L, "weekly", "w1", new AnalysisRequest("w", "s", "github"));
+        });
+        shared.beginRun();
+        other.start();
+        other.join();
+        // 当前线程仍应保有自己本轮的额度（maxItemsPerRun=1 已被 other 用掉的情况不应发生）
+        assertTrue(shared.analyze(1L, "briefing", "b1", new AnalysisRequest("b", "s", "openai")).isPresent(),
+                "另一个 run 的 beginRun 不应清零本 run 的预算");
+        assertEquals(2, fake1.calls, "两个 run 各调用一次客户端");
+        assertTrue(s1 != null && s2 != null);
     }
 
     @Test

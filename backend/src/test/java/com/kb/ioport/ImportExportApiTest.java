@@ -137,6 +137,40 @@ class ImportExportApiTest {
     // ---------------------------------------------------------------- ZIP 导出
 
     @Test
+    @DisplayName("整库导出：磁盘已丢失的附件保留原始 /api/attachments/{id} 引用，不指向不存在的 ZIP 条目")
+    void exportPreservesMissingAttachmentReference() throws Exception {
+        long noteId = seedNote(null, "缺图笔记", "正文\n\n![图](/api/attachments/ATTACH_ID)".replace("ATTACH_ID", "0"));
+        String stored = "missing-" + System.nanoTime() + ".png";
+        jdbc.update("INSERT INTO attachments (space_id, note_id, stored_name, original_name, mime_type,"
+                        + " size_bytes, sha256, created_at) VALUES (?, ?, ?, ?, 'image/png', 10, 'deadbeef', ?)",
+                adminSpaceId, noteId, stored, "gone.png", "2026-01-01T00:00:00Z");
+        long missingId = jdbc.queryForObject("SELECT id FROM attachments WHERE stored_name = ?", Long.class, stored);
+        jdbc.update("UPDATE notes SET content = ? WHERE id = ?",
+                "正文\n\n![图](/api/attachments/" + missingId + ")", noteId);
+
+        Map<String, byte[]> entries = readZip(mockMvc.perform(get("/api/export/all").session(adminSession))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
+        String md = new String(entries.get("notes/缺图笔记.md"), StandardCharsets.UTF_8);
+        assertTrue(md.contains("/api/attachments/" + missingId),
+                "磁盘文件已丢的附件应保留原引用，而不是重写到不存在的 ZIP 条目: " + md);
+        assertFalse(md.contains("attachments/" + missingId + "-gone.png"), md);
+        String manifest = new String(entries.get("manifest.json"), StandardCharsets.UTF_8);
+        assertFalse(manifest.contains("gone.png"), "丢失的附件不该进 manifest");
+    }
+
+    @Test
+    @DisplayName("导入：超过 2MB 的正文被拒绝，不会绕开 NoteService 写出超大笔记")
+    void importEnforcesContentLimit() throws Exception {
+        String big = "x".repeat(2 * 1024 * 1024 + 1);
+        mockMvc.perform(multipart("/api/import/markdown").file(md("超大.md", big)).session(adminSession))
+                .andExpect(status().isOk());
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notes WHERE space_id = ? AND title = ? AND deleted_at IS NULL",
+                Integer.class, adminSpaceId, "超大");
+        assertEquals(0, count, "导入必须复用 NoteService 的 2MB 校验");
+    }
+
+    @Test
     @DisplayName("GET /api/export/all：notes/{目录}/{标题}.md + attachments/ + manifest.json，重名与非法字符安全")
     void exportAllZipStructure() throws Exception {
         long tech = seedFolder(null, "技术");

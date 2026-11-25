@@ -457,7 +457,11 @@ public class BriefingService {
      * （失败照样写进「本次未取到」）；更多失败 → partial；全部失败 → failed。
      */
     static String decideStatus(int attempted, int failed) {
-        if (attempted <= 0 || failed <= 0) {
+        // 一个源都没尝试（全部因冷却/黑名单跳过）→ 失败；写空简报冒充成功会让当天不再重试
+        if (attempted <= 0) {
+            return "failed";
+        }
+        if (failed <= 0) {
             return "success";
         }
         if (failed >= attempted) {

@@ -52,6 +52,23 @@ public final class MiniJson {
         return value == null ? null : String.valueOf(value);
     }
 
+    /** 读取布尔值；兼容 JSON boolean 与旧数据里写成 0/1 的情况。 */
+    public static Boolean bool(Object value) {
+        if (value instanceof Boolean flag) {
+            return flag;
+        }
+        if (value instanceof Number number) {
+            return number.intValue() != 0;
+        }
+        if (value instanceof String text) {
+            String trimmed = text.trim();
+            if ("1".equals(trimmed)) return Boolean.TRUE;
+            if ("0".equals(trimmed)) return Boolean.FALSE;
+            return Boolean.parseBoolean(trimmed) ? Boolean.TRUE : null;
+        }
+        return null;
+    }
+
     public static Integer integer(Object value) {
         if (value instanceof Number number) {
             return number.intValue();

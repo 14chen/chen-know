@@ -30,6 +30,17 @@ class MiniJsonTest {
     }
 
     @Test
+    @DisplayName("bool 能读 JSON boolean 与旧的 0/1，integer 不能误读 boolean")
+    void readsBooleans() {
+        assertEquals(Boolean.TRUE, MiniJson.bool(Boolean.TRUE));
+        assertEquals(Boolean.FALSE, MiniJson.bool(Boolean.FALSE));
+        assertEquals(Boolean.TRUE, MiniJson.bool(1));
+        assertEquals(Boolean.FALSE, MiniJson.bool(0));
+        assertEquals(Boolean.TRUE, MiniJson.bool("1"));
+        assertEquals(null, MiniJson.integer(Boolean.TRUE), "integer 读 boolean 返回 null，ops 统计因此漏过滤");
+    }
+
+    @Test
     @DisplayName("转义字符往返：换行、反斜杠、引号")
     void escapesRoundTrip() {
         String text = "line1\nline2\\tail \"quoted\"";

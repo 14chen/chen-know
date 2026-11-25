@@ -187,8 +187,13 @@ public class ExportService {
         Set<String> usedPaths = new HashSet<>();
         List<String> noteEntries = new ArrayList<>();
         List<String> attachmentEntries = new ArrayList<>();
-        // 先定附件条目名，正文重写才能指向 ZIP 里真实存在的条目（IMPORT-IMAGES.md §7）
-        Map<Long, String> destinations = attachmentDestinations(attachments, usedPaths);
+        // 只为磁盘上真实存在的附件生成条目名：正文重写才能指向 ZIP 里真实存在的条目。
+        // 丢失的附件保留原始 /api/attachments/{id} 引用（IMPORT-IMAGES.md §7）。
+        List<ExportAttachment> packable = attachments.stream().filter(attachment -> {
+            Path source = uploadsDir.resolve(attachment.storedName()).normalize();
+            return source.startsWith(uploadsDir) && Files.isRegularFile(source);
+        }).toList();
+        Map<Long, String> destinations = attachmentDestinations(packable, usedPaths);
 
         try (ZipOutputStream zip = new ZipOutputStream(response.getOutputStream(), StandardCharsets.UTF_8)) {
             for (ExportNote note : notes) {
@@ -202,12 +207,8 @@ public class ExportService {
                 noteEntries.add(noteJson(note, entryPath, folderPath, tagsByNote.getOrDefault(note.id(), List.of())));
             }
 
-            for (ExportAttachment attachment : attachments) {
+            for (ExportAttachment attachment : packable) {
                 Path source = uploadsDir.resolve(attachment.storedName()).normalize();
-                if (!source.startsWith(uploadsDir) || !Files.isRegularFile(source)) {
-                    log.warn("导出跳过缺失的附件: {}", attachment.storedName());
-                    continue;
-                }
                 String entryPath = destinations.get(attachment.id());
                 zip.putNextEntry(new ZipEntry(entryPath));
                 Files.copy(source, zip);

@@ -225,12 +225,12 @@ public class NoteService {
      * 否则 {@code span}/{@code color}/{@code style}/{@code mark} 会进全文索引；
      * 剥离规则与摘要共用同一份实现（{@link Excerpt#stripTags}）。
      */
-    private static String searchBlob(String title, String content) {
+    public static String searchBlob(String title, String content) {
         return SearchText.normalize(Excerpt.stripTags(title + " " + content));
     }
 
     /** 正文按 UTF-8 字节数校验上限（中文一字约 3 字节，只看 length 会漏）。 */
-    private static String validatedContent(String content) {
+    public static String validatedContent(String content) {
         if (content.getBytes(StandardCharsets.UTF_8).length > MAX_CONTENT_BYTES) {
             throw ApiException.validation("正文不能超过 2 MB", "content");
         }

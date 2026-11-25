@@ -186,11 +186,14 @@ public class ImportService {
         long spaceId = principal.spaceId();
         String now = Times.now();
         Long folderId = resolveFolder(spaceId, pending.folderPath(), baseFolderId, folderCache, now);
-        String blob = SearchText.normalize(pending.title() + "\n" + pending.content());
-        long noteId = repository.insertNote(spaceId, folderId, pending.title(), pending.content(),
-                Excerpt.of(pending.content()), blob, now);
+        // 复用 NoteService 的 canonical 校验与索引规范化：导入不能绕开 2MB 上限，
+        // 也不能让内联 HTML 标签进入 FTS 索引（与手工创建的笔记行为一致）。
+        String content = com.kb.note.NoteService.validatedContent(pending.content());
+        String blob = com.kb.note.NoteService.searchBlob(pending.title(), content);
+        long noteId = repository.insertNote(spaceId, folderId, pending.title(), content,
+                Excerpt.of(content), blob, now);
         // 与 NoteService.create 一致：新建后立即重建出链（解析 [[标题]] → target_note_id）
-        linkService.rebuild(spaceId, noteId, pending.content());
+        linkService.rebuild(spaceId, noteId, content);
         for (String tag : pending.tags()) {
             repository.ensureTag(spaceId, tag);
             Long tagId = repository.findTagId(spaceId, tag);

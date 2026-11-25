@@ -28,7 +28,8 @@ class BriefingRendererTest {
         String markdown = BriefingRenderer.render(doc(List.of(
                 block("OpenAI", BriefingSources.CAT_LEAD, "openai",
                         new BriefingRenderer.Item("标题", malicious, "摘要", null, null, null, null)))));
-        assertTrue(markdown.contains("链接：<https://openai.com/"), markdown);
+        assertTrue(markdown.contains("链接：https://openai.com/"), markdown);
+        assertFalse(markdown.contains("链接：<https://openai.com/"), "note 正文格式冻结：链接行不包尖括号");
         assertTrue(!markdown.contains("<script>"), markdown);
         assertTrue(!markdown.contains("\n[click]("), markdown);
     }
@@ -47,7 +48,7 @@ class BriefingRendererTest {
         assertTrue(markdown.contains("\n> OpenAI · 10-25 · ★★★\n"), markdown);
         assertTrue(markdown.contains("\n了解 OpenAI 如何通过多租户与全局缓存把读取提升 12 倍。\n"), markdown);
         assertTrue(markdown.contains("\n原题：Rapidly scaling online storage\n"), markdown);
-        assertTrue(markdown.contains("\n链接：<https://openai.com/index/x>\n"), markdown);
+        assertTrue(markdown.contains("\n链接：https://openai.com/index/x\n"), markdown);
         assertTrue(markdown.indexOf("链接：") < markdown.indexOf("![](/api/attachments/7)"),
                 "配图要在链接行之后: " + markdown);
         assertTrue(markdown.indexOf("#### 1.") < markdown.indexOf("> OpenAI ·")

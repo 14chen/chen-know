@@ -89,6 +89,33 @@ public class BriefingItemRepository {
         return jdbc.query(sql.toString(), MAPPER, args.toArray());
     }
 
+    /** 与 list 使用相同的过滤条件，返回符合条件的总数（分页 total 必须用真实总数）。 */
+    public int count(long spaceId, Long runId, String theme, Integer minScore, String query) {
+        StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM briefing_items WHERE space_id = ?");
+        List<Object> args = new ArrayList<>();
+        args.add(spaceId);
+        if (runId != null) {
+            sql.append(" AND run_id = ?");
+            args.add(runId);
+        }
+        if (theme != null && !theme.isBlank()) {
+            sql.append(" AND theme = ?");
+            args.add(theme);
+        }
+        if (minScore != null) {
+            sql.append(" AND quality_score >= ?");
+            args.add(minScore);
+        }
+        if (query != null && !query.isBlank()) {
+            sql.append(" AND (title LIKE ? OR summary LIKE ?)");
+            String like = "%" + query.trim() + "%";
+            args.add(like);
+            args.add(like);
+        }
+        Integer total = jdbc.queryForObject(sql.toString(), Integer.class, args.toArray());
+        return total == null ? 0 : total;
+    }
+
     public int upsertFeedback(long spaceId, long userId, String url, String feedback, String now) {
         return jdbc.update("INSERT INTO briefing_feedback (space_id, user_id, url, feedback, updated_at)"
                         + " VALUES (?, ?, ?, ?, ?) ON CONFLICT(space_id, user_id, url) DO UPDATE SET"

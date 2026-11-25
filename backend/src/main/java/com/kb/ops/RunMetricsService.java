@@ -89,8 +89,7 @@ public class RunMetricsService {
                     for (Object entry : entries) {
                         Map<String, Object> item = MiniJson.asObject(entry);
                         String source = MiniJson.string(item.get("source"));
-                        if (source == null || MiniJson.integer(item.get("skipped")) != null
-                                && MiniJson.integer(item.get("skipped")) != 0) continue;
+                        if (source == null || Boolean.TRUE.equals(MiniJson.bool(item.get("skipped")))) continue;
                         int[] counter = counts.computeIfAbsent(source, key -> new int[2]);
                         if (item.get("ok") instanceof Boolean ok && ok) counter[0]++;
                         else counter[1]++;
