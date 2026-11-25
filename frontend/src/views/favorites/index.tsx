@@ -39,6 +39,11 @@ export default function FavoritesView({ ctx }: ViewProps) {
   const folders = useMemo(() => flattenFolders(ctx.tree), [ctx.tree])
   const pageCount = data ? Math.max(1, Math.ceil(data.total / (data.size || PAGE_SIZE))) : 1
 
+  // 取消最后一篇收藏后 total 变小：页码必须跟着回退，否则停在空白页
+  useEffect(() => {
+    if (status === 'ready' && page > pageCount) setPage(pageCount)
+  }, [status, page, pageCount])
+
   useEffect(() => {
     const controller = new AbortController()
     setStatus('loading')

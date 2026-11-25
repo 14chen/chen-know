@@ -83,6 +83,7 @@ export default function ItemsPanel({ ctx, runId }: { ctx: ViewProps['ctx']; runI
   const [q, setQ] = useState(ctx.params.q ?? '')
   const [draftQ, setDraftQ] = useState(ctx.params.q ?? '')
   const [page, setPage] = useState(normalizePage(ctx.params.page))
+  const [total, setTotal] = useState(0)
   const [selected, setSelected] = useState<BriefingItemView | null>(null)
   const [feedback, setFeedback] = useState<Record<string, string>>({})
   const drawerRef = useRef<HTMLDialogElement | null>(null)
@@ -158,9 +159,20 @@ export default function ItemsPanel({ ctx, runId }: { ctx: ViewProps['ctx']; runI
     const query = new URLSearchParams({ runId: String(runId), page: String(page), size: '10' })
     if (theme) query.set('theme', theme)
     if (q.trim()) query.set('q', q.trim())
-    request<{ items: BriefingItemView[] }>(`/api/briefing/items?${query.toString()}`, { signal: controller.signal })
+    request<{ items: BriefingItemView[]; total?: number }>(`/api/briefing/items?${query.toString()}`, { signal: controller.signal })
       .then((list) => {
         if (controller.signal.aborted) return
+        const nextTotal = list.total ?? (list.items?.length ?? 0)
+        setTotal(nextTotal)
+        // 页码越界（地址栏手改、筛选后结果变少）：回退到最后一页，避免停在空白页
+        const lastPage = Math.max(1, Math.ceil(nextTotal / 10))
+        if (page > lastPage) {
+          setItems([])
+          setLoading(false)
+          setPage(lastPage)
+          syncUrl({ theme, q, page: lastPage })
+          return
+        }
         setItems(list.items ?? [])
         setLoading(false)
       })
@@ -170,6 +182,8 @@ export default function ItemsPanel({ ctx, runId }: { ctx: ViewProps['ctx']; runI
         setLoading(false)
       })
     return () => controller.abort()
+    // syncUrl 仅在越界回退时调用，故意不放进依赖，避免 ctx 变化引发多余请求
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runId, theme, q, page])
 
   const sendFeedback = useCallback(async (item: BriefingItemView, value: string) => {
@@ -243,7 +257,7 @@ export default function ItemsPanel({ ctx, runId }: { ctx: ViewProps['ctx']; runI
         <div className="vw-brief__pager">
           <Button size="sm" disabled={page <= 1} onClick={() => { const next = page - 1; setPage(next); syncUrl({ theme, q, page: next }) }}>上一页</Button>
           <span className="vw-brief__faint">第 {page} 页</span>
-          <Button size="sm" disabled={items.length < 10} onClick={() => { const next = page + 1; setPage(next); syncUrl({ theme, q, page: next }) }}>下一页</Button>
+          <Button size="sm" disabled={page * 10 >= total} onClick={() => { const next = page + 1; setPage(next); syncUrl({ theme, q, page: next }) }}>下一页</Button>
         </div>
       </section>
 
