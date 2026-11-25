@@ -156,14 +156,12 @@ public class BriefingService {
         } catch (DataAccessException e) {
             throw ApiException.conflict("该空间已有简报任务在运行，请稍后重试");
         }
-        try {
-            launcher.submit("briefing", spaceId, runId, () -> execute(userId, spaceId, trigger, runId));
-        } catch (RuntimeException e) {
-            repository.finishRun(runId, Times.format(Instant.now(clock)), "failed", null, 0, 0, "[]",
-                    "异步任务启动失败");
-            throw e;
-        }
-        return runId;
+        Runnable compensate = () -> repository.finishRun(runId, Times.format(Instant.now(clock)), "failed",
+                null, 0, 0, "[]", "异步任务启动失败");
+        return com.kb.run.RunSubmitGuard.submit(runId,
+                () -> launcher.submit("briefing", spaceId, runId,
+                        () -> execute(userId, spaceId, trigger, runId), compensate),
+                compensate);
     }
 
     /**

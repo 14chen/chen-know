@@ -229,7 +229,7 @@ public class JdkHttpTransport implements HttpTransport {
                 if (location == null || location.isBlank() || hop == MAX_REDIRECTS) {
                     throw new BriefingFetchException("重定向次数超过 " + MAX_REDIRECTS);
                 }
-                current = URI.create(current).resolve(location.trim()).toString();
+                current = resolveAndValidateRedirect(current, location);
                 continue;
             }
             if (status < 200 || status >= 300) {
@@ -239,6 +239,21 @@ public class JdkHttpTransport implements HttpTransport {
             return body == null ? new byte[0] : body;
         }
         throw new BriefingFetchException("重定向次数超过 " + MAX_REDIRECTS);
+    }
+
+    /**
+     * 重定向必须逐跳复核 SSRF：公网地址可能 302 到回环/元数据地址。
+     * 文本抓取与二进制下载共用本方法，避免配图下载路径漏检。
+     */
+    static String resolveAndValidateRedirect(String current, String location) {
+        if (location == null || location.isBlank()) {
+            throw new BriefingFetchException("重定向地址为空");
+        }
+        String next = URI.create(current).resolve(location.trim()).toString();
+        if (!BriefingUrls.isPublicHttpUrl(next)) {
+            throw new BriefingFetchException("重定向目标被 SSRF 规则拒绝：" + next);
+        }
+        return next;
     }
 
     private static boolean isCertificateProblem(BriefingFetchException error) {
@@ -360,11 +375,7 @@ public class JdkHttpTransport implements HttpTransport {
                 if (hop == MAX_REDIRECTS) {
                     throw new BriefingFetchException("重定向次数超过 " + MAX_REDIRECTS);
                 }
-                current = URI.create(current).resolve(location.trim()).toString();
-                // 每一跳都重新做 SSRF 校验：公网地址可能重定向到内网
-                if (!BriefingUrls.isPublicHttpUrl(current)) {
-                    throw new BriefingFetchException("重定向目标被 SSRF 规则拒绝：" + current);
-                }
+                current = resolveAndValidateRedirect(current, location);
                 continue;
             }
             byte[] body = decompress(response, current);

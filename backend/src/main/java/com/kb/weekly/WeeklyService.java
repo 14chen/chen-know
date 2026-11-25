@@ -133,8 +133,12 @@ public class WeeklyService {
         } catch (org.springframework.dao.DataAccessException e) {
             throw ApiException.conflict("该空间已有周报任务在运行，请稍后重试");
         }
-        launcher.submit("weekly", spaceId, runId, () -> execute(userId, spaceId, runId));
-        return runId;
+        Runnable compensate = () -> repository.finish(runId, Times.format(Instant.now(clock)), "failed",
+                0, 0, 0, 0, "异步任务启动失败");
+        return com.kb.run.RunSubmitGuard.submit(runId,
+                () -> launcher.submit("weekly", spaceId, runId,
+                        () -> execute(userId, spaceId, runId), compensate),
+                compensate);
     }
 
     /** 定时任务与启动补抓共用：同一个 ISO 周已经成功跑过就跳过。 */
