@@ -71,6 +71,8 @@ const INLINE_CODE = Decoration.mark({ class: 'cm-kb-code-inline' })
    用真实语义元素 <mark> / <u>，而不是 span —— 语义与检查口径都对得上。 */
 const HTML_MARK = Decoration.mark({ tagName: 'mark', class: 'cm-kb-hl' })
 const HTML_UNDERLINE = Decoration.mark({ tagName: 'u', class: 'cm-kb-u' })
+/** 正文里能点的链接（Link 标签 / <自动链接> / 裸 URL） */
+const LINK_MARK = Decoration.mark({ class: 'cm-kb-link' })
 /** 浅色底纹上强制深色文字，保证深色主题下仍可读 */
 const HTML_BG_TINT = 'cm-kb-bg-tint'
 
@@ -549,11 +551,19 @@ function handleInlineNode(b: InlineBuilder, node: SyntaxNode, vr: Span): boolean
       if (!b.isActive(node.from, node.to)) b.push(HIDE.range(node.from, node.to))
       return false
     }
+    case 'Link': {
+      // [文字](地址)：可见的是文字，整段加可点击样式（内部标记仍按 Mark 隐藏）
+      if (!b.isActive(node.from, node.to)) b.push(LINK_MARK.range(node.from, node.to))
+      return true
+    }
     case 'URL': {
       if (b.isActive(node.from, node.to)) return false
       const link = node.parent
       if (link && link.name === 'Link' && state.sliceDoc(link.from, link.from + 1) === '[') {
         b.push(HIDE.range(node.from, node.to))
+      } else {
+        // <自动链接> 与裸 URL：URL 文本本身就是要点的内容，括号由 LinkMark 隐藏
+        b.push(LINK_MARK.range(node.from, node.to))
       }
       return false
     }
@@ -622,8 +632,47 @@ function timedBlockBuild(state: EditorState): DecorationSet {
   return set
 }
 
+/** 从点击位置解析出可跳转的 URL（Link 标签 / 自动链接 / 裸 URL），不是链接返回 null */
+function linkUrlAt(state: EditorState, pos: number): string | null {
+  for (let n: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1); n; n = n.parent) {
+    if (n.name === 'URL') return state.sliceDoc(n.from, n.to)
+    if (n.name === 'Link' || n.name === 'Autolink') {
+      const url = n.getChild('URL')
+      return url ? state.sliceDoc(url.from, url.to) : null
+    }
+    if (n.name === 'Paragraph' || n.name === 'Document') return null
+  }
+  return null
+}
+
+/**
+ * 点击链接直接跳转（编辑态与阅读态一致，简报/周报的地址就是给点开用的）。
+ * 三条边界：
+ * - 用 click 而不是 mousedown：拖选文字（含选中链接本身）不会触发跳转；
+ * - 只要单击（e.detail === 1）：双击选词不跳；
+ * - 光标定位仍可用键盘，或在链接上双击后按方向键。
+ */
+const linkClickHandler = EditorView.domEventHandlers({
+  click(e, view) {
+    if (e.button !== 0 || e.detail > 1) return false
+    const pos = view.posAtCoords({ x: e.clientX, y: e.clientY })
+    if (pos == null) return false
+    const url = linkUrlAt(view.state, pos)
+    if (!url) return false
+    e.preventDefault()
+    // 用 <a target=_blank> 而不是 window.open：不吃弹窗拦截，也尊重浏览器的「新标签/新窗口」偏好
+    const a = document.createElement('a')
+    a.href = url
+    a.target = '_blank'
+    a.rel = 'noopener noreferrer'
+    a.click()
+    return true
+  },
+})
+
 export function livePreview(cfg: LivePreviewConfig): Extension {
-  return ViewPlugin.fromClass(
+  return [
+    ViewPlugin.fromClass(
     class {
       decorations: DecorationSet
       private composing = false
@@ -656,8 +705,10 @@ export function livePreview(cfg: LivePreviewConfig): Extension {
         }
       }
     },
-    {
-      decorations: (v) => v.decorations,
-    },
-  )
+      {
+        decorations: (v) => v.decorations,
+      },
+    ),
+    linkClickHandler,
+  ]
 }

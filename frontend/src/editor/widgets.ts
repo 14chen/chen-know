@@ -262,6 +262,34 @@ export class TableWidget extends WidgetType {
 const INLINE_RE =
   /(\*\*|__)([^*_\n]+?)\1|(\*|_)([^*_\n]+?)\3|`([^`\n]+)`|~~([^~\n]+?)~~|\[([^\]\n]*)\]\(([^)\s]+)\)|\[\[([^[\]\n|]+)(?:\|([^[\]\n]+))?\]\]/g
 
+/**
+ * 单元格纯文本里的链接：`<地址>` 自动链接与裸地址，范围与 GFM Autolink 对齐。
+ * widget 里没有语法树可用，只能按文本兜底。
+ */
+const TEXT_LINK_RE = /<(https?:\/\/[^\s<>]+)>|(https?:\/\/[^\s<>"'`]+)/g
+const TRAILING_PUNCT = /[.,;:!?、。，；：！？)\]}>"'"'”’]+$/
+
+function appendLinkText(frag: DocumentFragment, text: string): void {
+  let last = 0
+  TEXT_LINK_RE.lastIndex = 0
+  for (let m = TEXT_LINK_RE.exec(text); m; m = TEXT_LINK_RE.exec(text)) {
+    const raw = m[1] ?? m[2]
+    const start = m.index + (m[1] !== undefined ? 1 : 0)
+    const href = raw.replace(TRAILING_PUNCT, '')
+    if (start > last) frag.appendChild(document.createTextNode(text.slice(last, start)))
+    if (href) {
+      const a = document.createElement('a')
+      a.textContent = href
+      a.href = href
+      a.target = '_blank'
+      a.rel = 'noopener noreferrer'
+      frag.appendChild(a)
+    }
+    last = start + href.length
+  }
+  if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)))
+}
+
 /** 表格单元格里的行内语法渲染（粗体/斜体/行内代码/删除线/链接/双链） */
 function renderInline(text: string): DocumentFragment {
   const frag = document.createDocumentFragment()
@@ -269,7 +297,7 @@ function renderInline(text: string): DocumentFragment {
   INLINE_RE.lastIndex = 0
   let m: RegExpExecArray | null
   while ((m = INLINE_RE.exec(text))) {
-    if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)))
+    if (m.index > last) appendLinkText(frag, text.slice(last, m.index))
     if (m[2] !== undefined) {
       const el = document.createElement('strong')
       el.textContent = m[2]
@@ -291,7 +319,7 @@ function renderInline(text: string): DocumentFragment {
       a.textContent = m[7] || m[8]
       a.href = m[8]
       a.target = '_blank'
-      a.rel = 'noreferrer'
+      a.rel = 'noopener noreferrer'
       frag.appendChild(a)
     } else if (m[9] !== undefined) {
       const chip = document.createElement('span')
@@ -301,6 +329,6 @@ function renderInline(text: string): DocumentFragment {
     }
     last = m.index + m[0].length
   }
-  if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)))
+  if (last < text.length) appendLinkText(frag, text.slice(last))
   return frag
 }

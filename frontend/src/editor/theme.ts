@@ -284,7 +284,20 @@ const spec = {
     padding: '0.05em 0.3em',
     fontFamily: MONO_FONT,
   },
-  '.cm-kb-table a': { color: 'var(--accent)' },
+  /* ── 可点击链接（简报/周报里的地址最常用） ─────────── */
+  '.cm-kb-link': {
+    color: 'var(--accent)',
+    cursor: 'pointer',
+    textDecoration: 'underline',
+    textUnderlineOffset: '0.18em',
+  },
+  '.cm-kb-link:hover': { backgroundColor: 'var(--accent-soft)' },
+  '.cm-kb-table a': {
+    color: 'var(--accent)',
+    cursor: 'pointer',
+    textDecoration: 'underline',
+    textUnderlineOffset: '0.18em',
+  },
 }
 
 export function editorTheme(dark: boolean): Extension {
