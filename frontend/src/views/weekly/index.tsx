@@ -193,6 +193,11 @@ export default function WeeklyView({ ctx }: ViewProps) {
   const [progress, setProgress] = useState<RunProgress | null>(null)
   const [activeRunId, setActiveRunId] = useState<number | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const runAliveRef = useRef(true)
+  useEffect(() => {
+    runAliveRef.current = true
+    return () => { runAliveRef.current = false }
+  }, [])
   const listRef = useRef<HTMLDivElement | null>(null)
 
   const load = useCallback(async () => {
@@ -268,10 +273,19 @@ export default function WeeklyView({ ctx }: ViewProps) {
         setActiveRunId(started.runId)
         let current: RunProgress | null = null
         for (let attempt = 0; attempt < 600; attempt++) {
+          if (!runAliveRef.current) return
           await new Promise((resolve) => setTimeout(resolve, 500))
+          if (!runAliveRef.current) return
           current = await getProgress('weekly', started.runId)
+          if (!runAliveRef.current) return
           setProgress(current)
           if (isTerminal(current.status) || current.cancelled) break
+        }
+        if (!runAliveRef.current) return
+        if (!current || (!isTerminal(current.status) && !current.cancelled)) {
+          setBanner({ kind: 'failed', message: '进度轮询超时，请稍后刷新查看结果', retryable: true })
+          ctx.toast.error('周报生成超时，请稍后刷新查看结果')
+          return
         }
         const data = await request<WeeklyRunDetail>(`/api/weekly/runs/${started.runId}`)
         const github = data.githubCount

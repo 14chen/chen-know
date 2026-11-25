@@ -69,6 +69,11 @@ function ItemCard({ item, onOpen, feedback, onFeedback }: {
   )
 }
 
+const normalizePage = (value: string | undefined) => {
+  const parsed = Number(value ?? '1')
+  return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 1
+}
+
 export default function ItemsPanel({ ctx, runId }: { ctx: ViewProps['ctx']; runId: number | null }) {
   const [top, setTop] = useState<BriefingItemView[]>([])
   const [items, setItems] = useState<BriefingItemView[]>([])
@@ -76,7 +81,8 @@ export default function ItemsPanel({ ctx, runId }: { ctx: ViewProps['ctx']; runI
   const [error, setError] = useState('')
   const [theme, setTheme] = useState(ctx.params.theme ?? '')
   const [q, setQ] = useState(ctx.params.q ?? '')
-  const [page, setPage] = useState(Number(ctx.params.page ?? '1') || 1)
+  const [draftQ, setDraftQ] = useState(ctx.params.q ?? '')
+  const [page, setPage] = useState(normalizePage(ctx.params.page))
   const [selected, setSelected] = useState<BriefingItemView | null>(null)
   const [feedback, setFeedback] = useState<Record<string, string>>({})
   const drawerRef = useRef<HTMLDialogElement | null>(null)
@@ -97,36 +103,72 @@ export default function ItemsPanel({ ctx, runId }: { ctx: ViewProps['ctx']; runI
     })
   }, [ctx])
 
+  // 反向同步：浏览器前进/后退或外部跳转改变 URL 时，本地筛选状态必须跟随
+  useEffect(() => {
+    const nextTheme = ctx.params.theme ?? ''
+    const nextQ = ctx.params.q ?? ''
+    const nextPage = normalizePage(ctx.params.page)
+    setTheme((prev) => (prev === nextTheme ? prev : nextTheme))
+    setQ((prev) => (prev === nextQ ? prev : nextQ))
+    setDraftQ((prev) => (prev === nextQ ? prev : nextQ))
+    setPage((prev) => (prev === nextPage ? prev : nextPage))
+  }, [ctx.params.theme, ctx.params.q, ctx.params.page])
+
+  // 搜索输入防抖：避免逐字符写 history + 请求风暴（与 search 视图一致 250ms）
+  useEffect(() => {
+    if (draftQ === q) return
+    const timer = window.setTimeout(() => {
+      const next = draftQ.trim()
+      setQ(next)
+      syncUrl({ theme, q: next, page: 1 })
+      setPage(1)
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [draftQ, q, theme, syncUrl])
+
+  // 今日必读只依赖 runId：筛选/翻页不该重取整轮明细
   useEffect(() => {
     if (runId === null) {
-      setTop([]); setItems([]); setLoading(false)
+      setTop([])
+      return
+    }
+    const controller = new AbortController()
+    request<{ items: BriefingItemView[] }>(`/api/briefing/runs/${runId}`, { signal: controller.signal })
+      .then((detail) => {
+        if (controller.signal.aborted) return
+        // 先过质量门槛，再按真实互动量（热度）排序 —— 谁被更多人真正关注谁排前面
+        setTop(detail.items
+          .filter((item) => item.accepted && item.qualityScore >= 70)
+          .sort((a, b) => (b.engagement ?? 0) - (a.engagement ?? 0) || a.rank - b.rank)
+          .slice(0, 5))
+      })
+      .catch((err) => { if (!controller.signal.aborted) setError(describeApiError(err)) })
+    return () => controller.abort()
+  }, [runId])
+
+  // 分页列表依赖 runId/筛选/页码
+  useEffect(() => {
+    if (runId === null) {
+      setItems([]); setLoading(false)
       return
     }
     const controller = new AbortController()
     setLoading(true)
     setError('')
-    const query = new URLSearchParams({
-      runId: String(runId), page: String(page), size: '10',
-    })
+    const query = new URLSearchParams({ runId: String(runId), page: String(page), size: '10' })
     if (theme) query.set('theme', theme)
     if (q.trim()) query.set('q', q.trim())
-    Promise.all([
-      request<{ items: BriefingItemView[] }>(`/api/briefing/runs/${runId}`, { signal: controller.signal }),
-      request<{ items: BriefingItemView[] }>(`/api/briefing/items?${query.toString()}`, { signal: controller.signal }),
-    ]).then(([detail, list]) => {
-      if (controller.signal.aborted) return
-      // 今日必读：先过质量门槛，再按真实互动量（热度）排序 —— 谁被更多人真正关注谁排前面
-      setTop(detail.items
-        .filter((item) => item.accepted && item.qualityScore >= 70)
-        .sort((a, b) => (b.engagement ?? 0) - (a.engagement ?? 0) || a.rank - b.rank)
-        .slice(0, 5))
-      setItems(list.items ?? [])
-      setLoading(false)
-    }).catch((err) => {
-      if (controller.signal.aborted) return
-      setError(describeApiError(err))
-      setLoading(false)
-    })
+    request<{ items: BriefingItemView[] }>(`/api/briefing/items?${query.toString()}`, { signal: controller.signal })
+      .then((list) => {
+        if (controller.signal.aborted) return
+        setItems(list.items ?? [])
+        setLoading(false)
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return
+        setError(describeApiError(err))
+        setLoading(false)
+      })
     return () => controller.abort()
   }, [runId, theme, q, page])
 
@@ -175,15 +217,16 @@ export default function ItemsPanel({ ctx, runId }: { ctx: ViewProps['ctx']; runI
           <div className="vw-brief__filters">
             <label className="vw-brief__search">
               <span className="kb-visually-hidden">搜索条目</span>
-              <input type="search" value={q} placeholder="搜索标题或摘要"
-                onChange={(event) => { setQ(event.target.value); setPage(1); syncUrl({ theme, q: event.target.value, page: 1 }) }} />
+              <input type="search" value={draftQ} placeholder="搜索标题或摘要"
+                onChange={(event) => setDraftQ(event.target.value)} />
             </label>
           </div>
         </div>
         <div className="vw-brief__themes" role="group" aria-label="按主题筛选">
-          <button type="button" className={theme === '' ? 'is-active' : ''} onClick={() => { setTheme(''); setPage(1); syncUrl({ q, page: 1 }) }}>全部</button>
+          <button type="button" aria-pressed={theme === ''} className={theme === '' ? 'is-active' : ''}
+            onClick={() => { setTheme(''); setPage(1); syncUrl({ q, page: 1 }) }}>全部</button>
           {THEMES.map((name) => (
-            <button type="button" key={name} className={theme === name ? 'is-active' : ''}
+            <button type="button" key={name} aria-pressed={theme === name} className={theme === name ? 'is-active' : ''}
               onClick={() => { setTheme(name); setPage(1); syncUrl({ theme: name, q, page: 1 }) }}>{name}</button>
           ))}
         </div>

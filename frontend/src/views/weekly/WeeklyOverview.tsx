@@ -54,13 +54,19 @@ export default function WeeklyOverview({ ctx }: { ctx: ViewProps['ctx'] }) {
   const [error, setError] = useState('')
   const drawerRef = useRef<HTMLDialogElement | null>(null)
 
+  // 反向同步：地址栏直接改 week= 或浏览器前进/后退时，下拉框与详情必须跟随
+  useEffect(() => {
+    const fromUrl = ctx.params.week ?? ''
+    if (fromUrl && fromUrl !== isoWeek) setIsoWeek(fromUrl)
+  }, [ctx.params.week, isoWeek])
+
   useEffect(() => {
     let alive = true
     request<WeekRow[]>('/api/weekly/weeks')
       .then((rows) => {
         if (!alive) return
         setWeeks(rows)
-        if (!isoWeek && rows.length) setIsoWeek(rows[0].isoWeek)
+        if (!ctx.params.week && !isoWeek && rows.length) setIsoWeek(rows[0].isoWeek)
         setLoading(false)
       })
       .catch((err) => { if (alive) { setError(describeApiError(err)); setLoading(false) } })
@@ -86,11 +92,19 @@ export default function WeeklyOverview({ ctx }: { ctx: ViewProps['ctx'] }) {
   useEffect(() => {
     if (!detail) return
     let alive = true
-    Promise.all(detail.highlights.map((h) => request<StarPoint[]>(
+    // 切周先清空：新数据返回前（或某个请求失败时）不得沿用上一周同名仓库的趋势线
+    setStars({})
+    Promise.allSettled(detail.highlights.map((h) => request<StarPoint[]>(
       `/api/weekly/repos/stars?source=${encodeURIComponent(h.project.source)}&repo=${encodeURIComponent(h.project.repo)}&weeks=8`,
     ).then((points) => [h.project.source + ':' + h.project.repo, points] as const)))
-      .then((pairs) => { if (alive) setStars(Object.fromEntries(pairs)) })
-      .catch(() => { /* 趋势失败不影响总览 */ })
+      .then((results) => {
+        if (!alive) return
+        const loaded: Record<string, StarPoint[]> = {}
+        for (const result of results) {
+          if (result.status === 'fulfilled') loaded[result.value[0]] = result.value[1]
+        }
+        setStars(loaded)
+      })
     return () => { alive = false }
   }, [detail])
 
@@ -157,9 +171,9 @@ export default function WeeklyOverview({ ctx }: { ctx: ViewProps['ctx'] }) {
       </div>
 
       <div className="vw-weekly__themes" role="group" aria-label="按主题筛选">
-        <button type="button" className={!theme ? 'is-active' : ''} onClick={() => setTheme('')}>全部</button>
+        <button type="button" aria-pressed={!theme} className={!theme ? 'is-active' : ''} onClick={() => setTheme('')}>全部</button>
         {THEMES.map((name) => (
-          <button type="button" key={name} className={theme === name ? 'is-active' : ''} onClick={() => setTheme(name)}>{name}</button>
+          <button type="button" key={name} aria-pressed={theme === name} className={theme === name ? 'is-active' : ''} onClick={() => setTheme(name)}>{name}</button>
         ))}
       </div>
       {projects.length === 0 ? (

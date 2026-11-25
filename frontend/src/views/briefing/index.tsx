@@ -97,6 +97,11 @@ export default function BriefingView({ ctx }: ViewProps) {
   const [activeRunId, setActiveRunId] = useState<number | null>(null)
   const [lastRun, setLastRun] = useState<BriefingRun | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const runAliveRef = useRef(true)
+  useEffect(() => {
+    runAliveRef.current = true
+    return () => { runAliveRef.current = false }
+  }, [])
 
   const load = useCallback(async () => {
     abortRef.current?.abort()
@@ -137,10 +142,18 @@ export default function BriefingView({ ctx }: ViewProps) {
       let current: RunProgress | null = null
       // 协作式轮询：完成后再取 run 明细，沿用原有结果区与 toast
       for (let attempt = 0; attempt < 600; attempt++) {
+        if (!runAliveRef.current) return
         await new Promise((resolve) => setTimeout(resolve, 500))
+        if (!runAliveRef.current) return
         current = await getProgress('briefing', started.runId)
+        if (!runAliveRef.current) return
         setProgress(current)
         if (isTerminal(current.status) || current.cancelled) break
+      }
+      if (!runAliveRef.current) return
+      if (!current || (!isTerminal(current.status) && !current.cancelled)) {
+        ctx.toast.error('简报生成超时，请稍后刷新查看结果')
+        return
       }
       const detail = await request<{ run: BriefingRun }>(`/api/briefing/runs/${started.runId}`)
       const data = detail.run
