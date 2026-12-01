@@ -78,8 +78,8 @@ public class BriefingItemRepository {
             args.add(minScore);
         }
         if (query != null && !query.isBlank()) {
-            sql.append(" AND (title LIKE ? OR summary LIKE ?)");
-            String like = "%" + query.trim() + "%";
+            sql.append(" AND (title LIKE ? ESCAPE '\\' OR summary LIKE ? ESCAPE '\\')");
+            String like = "%" + com.kb.common.SqlLike.escape(query.trim()) + "%";
             args.add(like);
             args.add(like);
         }
@@ -107,8 +107,8 @@ public class BriefingItemRepository {
             args.add(minScore);
         }
         if (query != null && !query.isBlank()) {
-            sql.append(" AND (title LIKE ? OR summary LIKE ?)");
-            String like = "%" + query.trim() + "%";
+            sql.append(" AND (title LIKE ? ESCAPE '\\' OR summary LIKE ? ESCAPE '\\')");
+            String like = "%" + com.kb.common.SqlLike.escape(query.trim()) + "%";
             args.add(like);
             args.add(like);
         }

@@ -85,6 +85,6 @@ public class SuggestService {
 
     /** LIKE 里的通配符必须转义，否则用户输入 {@code %} 会变成全表匹配。 */
     static String escapeLike(String text) {
-        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return com.kb.common.SqlLike.escape(text);
     }
 }

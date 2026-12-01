@@ -508,6 +508,23 @@ class BriefingApiTest {
     }
 
     @Test
+    @DisplayName("简报搜索把 % 与 _ 当字面量，不再把整个列表匹配出来")
+    void searchEscapesLikeWildcards() throws Exception {
+        mockMvc.perform(post("/api/briefing/run").session(session)).andExpect(status().isOk());
+        Integer baseline = jdbc.queryForObject("SELECT COUNT(*) FROM briefing_items WHERE space_id = ?",
+                Integer.class, spaceId);
+        assertTrue(baseline != null && baseline > 1, "前置条件：库里有多条简报条目");
+
+        mockMvc.perform(get("/api/briefing/items").param("q", "%").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0))
+                .andExpect(jsonPath("$.items.length()").value(0));
+        mockMvc.perform(get("/api/briefing/items").param("q", "_").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+    }
+
+    @Test
     @DisplayName("反馈入参校验：空 url 与非法 feedback 都返回 400 且不写库")
     void feedbackRejectsInvalidInput() throws Exception {
         mockMvc.perform(post("/api/briefing/items/feedback").session(session)
