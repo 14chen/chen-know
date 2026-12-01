@@ -58,6 +58,26 @@ try {
     `hit=${hit} opened=${opened.map((t) => t.url).join(', ')} before=${before.url} after=${after}`)
   for (const t of opened) await browser.cdp.send('Target.closeTarget', { targetId: t.targetId })
 
+  // 安全回归：表格单元格里的 Markdown 链接不能把 javascript: 变成可点 href
+  const probe = await page.eval(`(async () => {
+    const r = await fetch('/api/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: '链接协议探针', content: '| 列 |\\n|---|\\n| [点我](javascript:window.__pwned=1) |' }) })
+    return await r.json()
+  })()`)
+  await page.send('Page.navigate', { url: `${BASE}/#/notes/${probe.id}` })
+  await page.send('Page.reload', { ignoreCache: true })
+  await page.waitFor('document.readyState === "complete"', { timeout: 20000 })
+  await sleep(600)
+  await page.waitFor('document.querySelector(".cm-content")?.textContent.includes("点我")', { timeout: 15000 })
+  await sleep(400)
+  const unsafe = await page.eval(`(() => ({
+    total: document.querySelectorAll('.cm-content a').length,
+    js: document.querySelectorAll('.cm-content a[href^="javascript:"]').length,
+    hrefs: [...document.querySelectorAll('.cm-content a')].map(a => a.getAttribute('href')).slice(0, 5),
+  }))()`)
+  check('正文链接不含 javascript: 协议', unsafe.js === 0, JSON.stringify(unsafe))
+  await page.eval(`(async () => { await fetch('/api/notes/${probe.id}', { method: 'DELETE' }) })()`)
+
   check('无 console 错误', page.consoleErrors.length === 0, page.consoleErrors.slice(0, 3).join(' | '))
   const failed = results.filter((r) => !r.ok)
   console.log(`RESULT ${results.length - failed.length}/${results.length}`)
