@@ -14,6 +14,8 @@ public class WeeklyProperties {
     /** 归档到哪个账号（定时任务与启动补抓用；POST /run 用调用者自己的空间）。 */
     private String owner = "";
     private String cron = "0 30 18 * * FRI";
+    /** ISO 周按哪个时区算；默认东八区，避免 UTC 周日深夜被算成上一周。 */
+    private String timezone = "Asia/Shanghai";
     private int perSource = 5;
     /** 顶级目录名，下面再按 ISO 周建子目录。 */
     private String folder = "开源周报";
@@ -57,6 +59,14 @@ public class WeeklyProperties {
 
     public void setCron(String cron) {
         this.cron = cron;
+    }
+
+    public String getTimezone() {
+        return timezone == null || timezone.isBlank() ? "Asia/Shanghai" : timezone.trim();
+    }
+
+    public void setTimezone(String timezone) {
+        this.timezone = timezone;
     }
 
     public int getPerSource() {

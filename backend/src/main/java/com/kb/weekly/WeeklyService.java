@@ -19,7 +19,7 @@ import com.kb.user.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.time.temporal.WeekFields;
 import java.util.ArrayList;
 import java.util.List;
@@ -129,7 +129,7 @@ public class WeeklyService {
         Instant now = Instant.now(clock);
         long runId;
         try {
-            runId = repository.insert(spaceId, currentIsoWeek(now), Times.format(now));
+            runId = repository.insert(spaceId, currentIsoWeek(now, properties.getTimezone()), Times.format(now));
         } catch (org.springframework.dao.DataAccessException e) {
             throw ApiException.conflict("该空间已有周报任务在运行，请稍后重试");
         }
@@ -181,7 +181,7 @@ public class WeeklyService {
     private RunResponse execute(long userId, long spaceId, Long preallocatedRunId) {
         long startedMillis = System.currentTimeMillis();
         Instant now = Instant.now(clock);
-        String isoWeek = currentIsoWeek(now);
+        String isoWeek = currentIsoWeek(now, properties.getTimezone());
         weeklyExperience.beginRun();
         String startedAt = Times.format(now);
         long runId = preallocatedRunId == null ? repository.insert(spaceId, isoWeek, startedAt) : preallocatedRunId;
@@ -446,13 +446,19 @@ public class WeeklyService {
         return String.join("；", parts);
     }
 
-    /** 当前 ISO 周，形如 {@code 2026-W44}。 */
+    /** 当前 ISO 周，形如 {@code 2026-W44}；按配置的业务时区算，不跟服务器的 UTC 走。 */
     String currentIsoWeek() {
-        return currentIsoWeek(Instant.now(clock));
+        return currentIsoWeek(Instant.now(clock), properties.getTimezone());
     }
 
+    /** 保持原有单参入口（默认东八区），供既有调用与测试使用。 */
     static String currentIsoWeek(Instant instant) {
-        LocalDate date = LocalDate.ofInstant(instant, ZoneOffset.UTC);
+        return currentIsoWeek(instant, "Asia/Shanghai");
+    }
+
+    static String currentIsoWeek(Instant instant, String timezone) {
+        String zone = timezone == null || timezone.isBlank() ? "Asia/Shanghai" : timezone.trim();
+        LocalDate date = LocalDate.ofInstant(instant, ZoneId.of(zone));
         int week = date.get(WeekFields.ISO.weekOfWeekBasedYear());
         int year = date.get(WeekFields.ISO.weekBasedYear());
         return String.format("%d-W%02d", year, week);
