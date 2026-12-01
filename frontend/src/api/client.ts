@@ -136,6 +136,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
 /** 把任意异常转成可展示的中文文案 */
 export function describeApiError(error: unknown): string {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return '当前处于离线状态，请检查网络连接后重试'
+  }
   if (error instanceof ApiError) return error.message
   if (error instanceof Error && error.message) return error.message
   return '未知错误'
