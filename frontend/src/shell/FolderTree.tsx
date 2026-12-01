@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { DragEvent, ReactNode } from 'react'
 import type { FolderNode } from '@/api/types'
 import { Button } from '@/components/Button'
@@ -21,8 +21,8 @@ import { countSubtreeNotes } from './useTree'
 
 const EXPANDED_KEY = 'kb.tree.expanded'
 
-/** 行级菜单：fixed 定位，避免被目录树的滚动容器裁掉（高度只用于判断往上翻还是往下翻） */
-const MENU_HEIGHT = 120
+/** 菜单初始翻转估算值；真实高度在打开后用 getBoundingClientRect() 校正。 */
+const MENU_ESTIMATE_HEIGHT = 140
 
 type TreeMenu = { id: number; node: FolderNode; top: number; right: number }
 
@@ -120,6 +120,18 @@ export function FolderTree({
     }
   }, [menu])
 
+  useLayoutEffect(() => {
+    if (!menu) return
+    const el = menuRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    let top = menu.top
+    if (top + rect.height > window.innerHeight - 8) {
+      top = Math.max(8, window.innerHeight - rect.height - 8)
+    }
+    if (top !== menu.top) setMenu((current) => (current && current.id === menu.id ? { ...current, top } : current))
+  }, [menu?.id])
+
   useEffect(() => {
     try {
       localStorage.setItem(EXPANDED_KEY, JSON.stringify([...expanded]))
@@ -177,7 +189,9 @@ export function FolderTree({
     const right = Math.max(8, window.innerWidth - rect.right)
     const below = rect.bottom + 6
     const top =
-      below + MENU_HEIGHT > window.innerHeight ? Math.max(8, rect.top - MENU_HEIGHT - 6) : below
+      below + MENU_ESTIMATE_HEIGHT > window.innerHeight
+        ? Math.max(8, rect.top - MENU_ESTIMATE_HEIGHT - 6)
+        : below
     setMenu({ id: node.id, node, top, right })
   }
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { NoteListItem } from '@/api/types'
 
 /** 超过 delay 毫秒才置 true —— 骨架屏用它避免「闪一下」 */
@@ -47,8 +47,8 @@ import { IconMore } from './shellIcons'
 import { formatRelativeTime } from './time'
 
 const MENU_WIDTH = 132
-/** 三项菜单（收藏 / 重命名 / 删除）的高度，用于计算向上展开时的位置 */
-const MENU_HEIGHT = 122
+/** 菜单初始翻转估算值；真实高度在打开后用 getBoundingClientRect() 校正。 */
+const MENU_ESTIMATE_HEIGHT = 140
 
 export interface NoteListProps {
   items: NoteListItem[]
@@ -123,6 +123,18 @@ export function NoteList({
     }
   }, [menu])
 
+  useLayoutEffect(() => {
+    if (!menu) return
+    const el = menuRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    let top = menu.top
+    if (top + rect.height > window.innerHeight - 8) {
+      top = Math.max(8, window.innerHeight - rect.height - 8)
+    }
+    if (top !== menu.top) setMenu((current) => (current && current.id === menu.id ? { ...current, top } : current))
+  }, [menu?.id])
+
   const showSkeleton = useDelayedFlag(loading && items.length === 0, 500)
 
   const openMenu = (item: NoteListItem, anchor: HTMLElement) => {
@@ -134,7 +146,9 @@ export function NoteList({
     const left = Math.max(8, Math.min(rect.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8))
     const below = rect.bottom + 6
     const top =
-      below + MENU_HEIGHT > window.innerHeight ? Math.max(8, rect.top - MENU_HEIGHT - 6) : below
+      below + MENU_ESTIMATE_HEIGHT > window.innerHeight
+        ? Math.max(8, rect.top - MENU_ESTIMATE_HEIGHT - 6)
+        : below
     setMenu({ id: item.id, top, left })
   }
 
