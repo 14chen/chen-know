@@ -1278,6 +1278,37 @@
   overflow-wrap: anywhere;
 }
 
+.vw-brief__run-detail {
+  margin-top: var(--sp-1);
+  white-space: normal;
+}
+
+.vw-brief__run-detail-toggle {
+  cursor: pointer;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  user-select: none;
+  white-space: normal;
+}
+
+.vw-brief__run-detail-toggle:hover {
+  color: var(--text-secondary);
+}
+
+.vw-brief__run-detail-list {
+  margin: var(--sp-1) 0 0;
+  padding-left: 1em;
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.vw-brief__run-detail-source {
+  font-weight: 600;
+  margin-right: var(--sp-1);
+}
+
 .vw-brief__table th,
 .vw-brief__table td {
   padding: var(--sp-2) var(--sp-4);

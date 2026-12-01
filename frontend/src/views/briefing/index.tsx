@@ -383,25 +383,43 @@ export default function BriefingView({ ctx }: ViewProps) {
                       </tr>
                     </thead>
                     <tbody>
-                      {runs.map((run) => (
-                        <tr key={run.id}>
-                          <th scope="row" className="vw-brief__cell-time">{ctx.relativeTime(run.startedAt)}</th>
-                          <td>
-                            <Badge tone={statusTone(run.status)}>{STATUS_TEXT[run.status] ?? run.status}</Badge>
-                          </td>
-                          <td className="vw-brief__cell-num">{run.newItems}</td>
-                          <td className="vw-brief__cell-num">{run.totalItems}</td>
-                          <td>
-                            {run.noteId ? (
-                              <Button size="sm" variant="ghost" onClick={() => ctx.openNote(Number(run.noteId))}>
-                                打开简报
-                              </Button>
-                            ) : (
-                              <span className="vw-brief__faint">—</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
+                      {runs.map((run) => {
+                        const report = parseSourceReport(run.sourceReport)
+                        const failed = report.filter((item) => !item.ok && !item.skipped)
+                        const showFailed = (run.status === 'failed' || run.status === 'partial') && failed.length > 0
+                        return (
+                          <tr key={run.id}>
+                            <th scope="row" className="vw-brief__cell-time">{ctx.relativeTime(run.startedAt)}</th>
+                            <td>
+                              <Badge tone={statusTone(run.status)}>{STATUS_TEXT[run.status] ?? run.status}</Badge>
+                              {showFailed ? (
+                                <details className="vw-brief__run-detail">
+                                  <summary className="vw-brief__run-detail-toggle">失败原因</summary>
+                                  <ul className="vw-brief__run-detail-list">
+                                    {failed.map((item) => (
+                                      <li key={`${run.id}-${item.source}`}>
+                                        <span className="vw-brief__run-detail-source">{item.source}</span>
+                                        <span className="vw-brief__run-detail-reason">{item.error || '原因未知'}</span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </details>
+                              ) : null}
+                            </td>
+                            <td className="vw-brief__cell-num">{run.newItems}</td>
+                            <td className="vw-brief__cell-num">{run.totalItems}</td>
+                            <td>
+                              {run.noteId ? (
+                                <Button size="sm" variant="ghost" onClick={() => ctx.openNote(Number(run.noteId))}>
+                                  打开简报
+                                </Button>
+                              ) : (
+                                <span className="vw-brief__faint">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>
