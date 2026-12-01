@@ -646,7 +646,7 @@ function linkUrlAt(state: EditorState, pos: number): string | null {
 }
 
 /**
- * 点击链接直接跳转（编辑态与阅读态一致，简报/周报的地址就是给点开用的）。
+ * 阅读态点击正文链接直接跳转（简报/周报的地址就是给点开用的）；编辑态不抢点击。
  * 三条边界：
  * - 用 click 而不是 mousedown：拖选文字（含选中链接本身）不会触发跳转；
  * - 只要单击（e.detail === 1）：双击选词不跳；
