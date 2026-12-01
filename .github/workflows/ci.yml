@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: 前端门禁（类型 / lint / 构建 / 审计）
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+          run_install: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: 安装依赖（锁定版本）
+        run: pnpm install --frozen-lockfile
+
+      - name: TypeScript 类型检查
+        run: node node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit
+
+      - name: oxlint（0 error 才通过，warning 只报告）
+        run: node_modules/.bin/oxlint -c .oxlintrc.json src
+
+      - name: Vite 构建（产物写入 backend/src/main/resources/static）
+        run: node node_modules/vite/bin/vite.js build
+
+      - name: 依赖安全审计（high 及以上阻断）
+        run: pnpm audit --audit-level=high
+
+  backend:
+    name: 后端门禁（460 个测试 + 打包）
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # 本机 mvnw.cmd 仍有占位符未替换（优化方案 v2 P0-2），CI 用 setup-java 提供的 Maven。
+      - name: Maven 全量测试
+        run: mvn -B test
+
+      - name: Maven 打包（含前端静态产物）
+        run: mvn -B -DskipTests package
