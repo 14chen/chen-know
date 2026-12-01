@@ -10,7 +10,8 @@ import java.util.Set;
 public class DuplicateRule implements QualityRule {
 
     private static final int GRAM = 5;
-    private static final double THRESHOLD = 0.8;
+    /** 全局唯一的近重复阈值（简报入库去重共用，避免两套标准分叉）。 */
+    public static final double THRESHOLD = 0.8;
     private static final int PENALTY = 60;
 
     @Override
