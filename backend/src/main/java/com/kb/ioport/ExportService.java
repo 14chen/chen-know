@@ -12,7 +12,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -242,14 +244,23 @@ public class ExportService {
         return paths;
     }
 
-    private String resolvePath(FolderRow folder, Map<Long, FolderRow> byId, Map<Long, String> cache) {
+    /**
+     * 目录 id → 相对路径。改成迭代式并带 visiting 集合：脏数据里父子成环时只截断到第二次访问，
+     * 不再无限递归爆栈（导出必须始终可完成）。
+     */
+    static String resolvePath(FolderRow folder, Map<Long, FolderRow> byId, Map<Long, String> cache) {
         String cached = cache.get(folder.id());
         if (cached != null) {
             return cached;
         }
-        String name = FileNames.sanitizeSegment(folder.name());
-        FolderRow parent = folder.parentId() == null ? null : byId.get(folder.parentId());
-        String path = parent == null ? name : resolvePath(parent, byId, cache) + "/" + name;
+        Set<Long> visiting = new HashSet<>();
+        Deque<String> parts = new ArrayDeque<>();
+        FolderRow current = folder;
+        while (current != null && visiting.add(current.id())) {
+            parts.addFirst(FileNames.sanitizeSegment(current.name()));
+            current = current.parentId() == null ? null : byId.get(current.parentId());
+        }
+        String path = String.join("/", parts);
         cache.put(folder.id(), path);
         return path;
     }
