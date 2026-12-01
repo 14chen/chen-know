@@ -46,6 +46,9 @@ public class JdkHttpTransport implements HttpTransport {
     static final long SECOND_BACKOFF_MILLIS = 1500;
     static final int MAX_REDIRECTS = 3;
     private static final int MAX_ERROR_BODY = 200;
+    /** 公网源不可信：原始响应 5 MB、解压后 20 MB，超限直接判该源失败。 */
+    private static final int MAX_RAW_BODY_BYTES = 5 * 1024 * 1024;
+    private static final int MAX_DECOMPRESSED_BYTES = 20 * 1024 * 1024;
 
     static final String ACCEPT_RSS = "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.8";
     static final String ACCEPT_HTML = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
@@ -396,21 +399,36 @@ public class JdkHttpTransport implements HttpTransport {
     }
 
     private byte[] decompress(HttpResponse<byte[]> response, String url) {
-        String encoding = response.headers().firstValue("content-encoding").orElse("").toLowerCase();
-        byte[] body = response.body();
-        if (body == null || body.length == 0 || encoding.isEmpty() || "identity".equals(encoding)) {
-            return body == null ? new byte[0] : body;
+        String encoding = response.headers().firstValue("content-encoding").orElse("");
+        return decompressBody(response.body(), encoding, url, MAX_RAW_BODY_BYTES, MAX_DECOMPRESSED_BYTES);
+    }
+
+    /** 限额显式传参，便于用极小样本测试边界；生产调用传类常量。 */
+    static byte[] decompressBody(byte[] body, String encoding, String url, int maxRaw, int maxDecompressed) {
+        if (body == null) return new byte[0];
+        if (body.length > maxRaw) {
+            throw new BriefingFetchException("响应体过大（" + body.length + " 字节）: " + url);
         }
-        try (InputStream in = encoding.contains("gzip")
+        String enc = encoding == null ? "" : encoding.toLowerCase(java.util.Locale.ROOT);
+        if (body.length == 0 || enc.isEmpty() || "identity".equals(enc)) return body;
+        try (InputStream in = enc.contains("gzip")
                 ? new GZIPInputStream(new ByteArrayInputStream(body))
-                : encoding.contains("deflate")
+                : enc.contains("deflate")
                         ? new InflaterInputStream(new ByteArrayInputStream(body))
                         : null) {
-            if (in == null) {
-                return body;
+            if (in == null) return body;
+            ByteArrayOutputStream out = new ByteArrayOutputStream(Math.min(body.length * 2, maxDecompressed));
+            byte[] buffer = new byte[8192];
+            int total = 0;
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                total += read;
+                if (total > maxDecompressed) {
+                    throw new BriefingFetchException(
+                            "解压后响应过大（超过 " + maxDecompressed + " 字节）: " + url);
+                }
+                out.write(buffer, 0, read);
             }
-            ByteArrayOutputStream out = new ByteArrayOutputStream(body.length * 2);
-            in.transferTo(out);
             return out.toByteArray();
         } catch (IOException e) {
             log.debug("解压响应失败，按原始字节处理: {} ({})", url, e.toString());
