@@ -1,0 +1,67 @@
+/**
+ * N-01 验收（CDP，真浏览器）：阅读态 note 正文里的裸 URL 可点击打开新标签。
+ * 用法：node tools/verify/note-url-click-verify.mjs [baseUrl] [noteId]
+ */
+import { Browser, sleep } from '../../frontend/src/editor/lab/cdp.mjs'
+
+const BASE = process.argv[2] ?? 'http://127.0.0.1:8103'
+const NOTE_ID = process.argv[3] ?? '115'
+const USER = process.env.KB_VERIFY_USER ?? '14chen'
+const PASS = process.env.KB_VERIFY_PASS ?? 'verify-pass-2026'
+
+const results = []
+const check = (name, ok, extra = '') => {
+  results.push({ name, ok: !!ok })
+  console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (ok ? '' : '   >> ' + String(extra).slice(0, 260)))
+}
+
+const browser = await Browser.launch({})
+try {
+  const page = await browser.newPage(BASE)
+  await page.waitFor('document.readyState === "complete"', { timeout: 20000 })
+  await page.eval(`(async () => {
+    const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: ${JSON.stringify(USER)}, password: ${JSON.stringify(PASS)} }) })
+    localStorage.setItem('kb.read.mode', '1')
+    return r.status
+  })()`)
+  await page.send('Page.reload', { ignoreCache: true })
+  await page.waitFor('document.readyState === "complete"', { timeout: 20000 })
+  await sleep(700)
+
+  await page.send('Page.navigate', { url: `${BASE}/#/notes/${NOTE_ID}` })
+  await page.waitFor('document.querySelectorAll(".cm-kb-link").length > 0', { timeout: 20000 })
+  await sleep(500)
+
+  const before = await page.eval(`(() => ({
+    url: location.href,
+    links: document.querySelectorAll('.cm-kb-link').length,
+    sample: document.querySelector('.cm-kb-link')?.textContent.trim(),
+    editable: document.querySelector('.cm-content')?.getAttribute('contenteditable'),
+  }))()`)
+  check('阅读态渲染出 URL 装饰且不可编辑', before.links > 0 && before.editable === 'false', JSON.stringify(before))
+
+  await page.eval(`document.querySelector('.cm-kb-link').scrollIntoView({ block: 'center' })`)
+  await sleep(350)
+  const rect = await page.rectOf('.cm-kb-link')
+  const hit = await page.eval(`(() => { const a = document.querySelector('.cm-kb-link'); const r = a.getBoundingClientRect(); const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!e && (e === a || a.contains(e)) })()`)
+  await page.clickRect(rect)
+  await sleep(1500)
+
+  const targets = await browser.cdp.send('Target.getTargets')
+  const opened = targets.targetInfos.filter((t) => t.type === 'page' && /^https?:/.test(t.url) && !t.url.includes(BASE))
+  const after = await page.eval('location.href')
+  // hit 只作诊断：装饰可能被 CodeMirror 拆成多层 span，elementFromPoint 未必命中同一节点，
+  // 真正的行为证据是「新标签 URL 正确 + 原页面没被替换」。
+  check('点击正文 URL 在新标签打开且原页面不变',
+    opened.length > 0 && after === before.url,
+    `hit=${hit} opened=${opened.map((t) => t.url).join(', ')} before=${before.url} after=${after}`)
+  for (const t of opened) await browser.cdp.send('Target.closeTarget', { targetId: t.targetId })
+
+  check('无 console 错误', page.consoleErrors.length === 0, page.consoleErrors.slice(0, 3).join(' | '))
+  const failed = results.filter((r) => !r.ok)
+  console.log(`RESULT ${results.length - failed.length}/${results.length}`)
+  if (failed.length) process.exitCode = 1
+} finally {
+  await browser.close()
+}
