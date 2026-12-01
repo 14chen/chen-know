@@ -235,6 +235,7 @@ export default function WeeklyOverview({ ctx }: { ctx: ViewProps['ctx'] }) {
             {selected.forks != null ? <p>fork：{selected.forks.toLocaleString()}</p> : null}
             {selected.language ? <p>语言：{selected.language}</p> : null}
             {selected.weeklyStars == null ? <p className="vw-weekly__faint">新进榜 · 基线建立中，下周起显示真实周增。</p> : null}
+            <Sparkline points={stars[selected.source + ':' + selected.repo] ?? []} />
             {selected.url ? (
               <a className="vw-brief__link" href={selected.url} target="_blank" rel="noopener noreferrer"
                 title={selected.url} aria-label={`打开仓库：${externalLinkLabel(selected.url)}`}>打开仓库</a>
