@@ -654,6 +654,8 @@ function linkUrlAt(state: EditorState, pos: number): string | null {
  */
 const linkClickHandler = EditorView.domEventHandlers({
   click(e, view) {
+    // 只在阅读态跳转：编辑态点链接应照常放光标，避免打字时误开外链
+    if (view.state.facet(EditorView.editable)) return false
     if (e.button !== 0 || e.detail > 1) return false
     const pos = view.posAtCoords({ x: e.clientX, y: e.clientY })
     if (pos == null) return false

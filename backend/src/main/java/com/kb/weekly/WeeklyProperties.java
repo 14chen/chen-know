@@ -10,6 +10,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "kb.weekly")
 public class WeeklyProperties {
 
+    /** ISO 周的默认业务时区；空配置时也回落到这个值。 */
+    public static final String DEFAULT_TIMEZONE = "Asia/Shanghai";
+
     private boolean enabled = true;
     /** 归档到哪个账号（定时任务与启动补抓用；POST /run 用调用者自己的空间）。 */
     private String owner = "";
@@ -61,8 +64,13 @@ public class WeeklyProperties {
         this.cron = cron;
     }
 
+    /** 时区配置的唯一归一化入口（属性 getter 与 ISO 周计算共用）。 */
+    public static String normalizeTimezone(String timezone) {
+        return timezone == null || timezone.isBlank() ? DEFAULT_TIMEZONE : timezone.trim();
+    }
+
     public String getTimezone() {
-        return timezone == null || timezone.isBlank() ? "Asia/Shanghai" : timezone.trim();
+        return normalizeTimezone(timezone);
     }
 
     public void setTimezone(String timezone) {

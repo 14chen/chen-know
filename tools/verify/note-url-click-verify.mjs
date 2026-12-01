@@ -58,6 +58,25 @@ try {
     `hit=${hit} opened=${opened.map((t) => t.url).join(', ')} before=${before.url} after=${after}`)
   for (const t of opened) await browser.cdp.send('Target.closeTarget', { targetId: t.targetId })
 
+  // 编辑态不应被链接点击抢走：需求只在阅读态跳转，编辑态点击应只放光标
+  await page.eval(`localStorage.setItem('kb.read.mode', '0')`)
+  await page.send('Page.reload', { ignoreCache: true })
+  await page.waitFor('document.readyState === "complete"', { timeout: 20000 })
+  await sleep(700)
+  await page.eval(`document.querySelector('.cm-kb-link').scrollIntoView({ block: 'center' })`)
+  await sleep(300)
+  const editRect = await page.rectOf('.cm-kb-link')
+  if (editRect) {
+    await page.clickRect(editRect)
+    await sleep(1000)
+  }
+  const afterEdit = await page.eval('location.href')
+  const editTargets = await browser.cdp.send('Target.getTargets')
+  const editOpened = editTargets.targetInfos.filter((t) => t.type === 'page' && /^https?:/.test(t.url) && !t.url.includes(BASE))
+  check('编辑态点链接不跳转', editOpened.length === 0 && afterEdit === before.url,
+    `opened=${editOpened.map((t) => t.url).join(', ')} url=${afterEdit}`)
+  for (const t of editOpened) await browser.cdp.send('Target.closeTarget', { targetId: t.targetId })
+
   // 安全回归：表格单元格里的 Markdown 链接不能把 javascript: 变成可点 href
   const probe = await page.eval(`(async () => {
     const r = await fetch('/api/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' },

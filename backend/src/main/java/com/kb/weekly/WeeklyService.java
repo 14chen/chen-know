@@ -453,12 +453,11 @@ public class WeeklyService {
 
     /** 保持原有单参入口（默认东八区），供既有调用与测试使用。 */
     static String currentIsoWeek(Instant instant) {
-        return currentIsoWeek(instant, "Asia/Shanghai");
+        return currentIsoWeek(instant, WeeklyProperties.DEFAULT_TIMEZONE);
     }
 
     static String currentIsoWeek(Instant instant, String timezone) {
-        String zone = timezone == null || timezone.isBlank() ? "Asia/Shanghai" : timezone.trim();
-        LocalDate date = LocalDate.ofInstant(instant, ZoneId.of(zone));
+        LocalDate date = LocalDate.ofInstant(instant, ZoneId.of(WeeklyProperties.normalizeTimezone(timezone)));
         int week = date.get(WeekFields.ISO.weekOfWeekBasedYear());
         int year = date.get(WeekFields.ISO.weekBasedYear());
         return String.format("%d-W%02d", year, week);
