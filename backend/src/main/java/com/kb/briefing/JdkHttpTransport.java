@@ -152,9 +152,9 @@ public class JdkHttpTransport implements HttpTransport {
         if (headers != null) {
             headers.forEach(builder::header);
         }
-        HttpResponse<byte[]> response;
+        HttpResponse<InputStream> response;
         try {
-            response = defaultClient.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
+            response = defaultClient.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
         } catch (HttpTimeoutException e) {
             throw new BriefingFetchException("超时 " + timeout.toSeconds() + "s 无响应", e);
         } catch (SSLHandshakeException e) {
@@ -212,9 +212,9 @@ public class JdkHttpTransport implements HttpTransport {
             } catch (IllegalArgumentException e) {
                 throw new BriefingFetchException("URL 非法：" + current);
             }
-            HttpResponse<byte[]> response;
+            HttpResponse<InputStream> response;
             try {
-                response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+                response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
             } catch (HttpTimeoutException e) {
                 throw new BriefingFetchException("超时 " + timeout.toSeconds() + "s 无响应", e);
             } catch (SSLHandshakeException e) {
@@ -230,12 +230,15 @@ public class JdkHttpTransport implements HttpTransport {
             if (status >= 300 && status < 400) {
                 String location = response.headers().firstValue("location").orElse(null);
                 if (location == null || location.isBlank() || hop == MAX_REDIRECTS) {
+                    closeBody(response);
                     throw new BriefingFetchException("重定向次数超过 " + MAX_REDIRECTS);
                 }
+                closeBody(response);
                 current = resolveAndValidateRedirect(current, location);
                 continue;
             }
             if (status < 200 || status >= 300) {
+                closeBody(response);
                 throw new BriefingFetchException("HTTP " + status);
             }
             byte[] body = decompress(response, current);
@@ -355,9 +358,9 @@ public class JdkHttpTransport implements HttpTransport {
             } catch (IllegalArgumentException e) {
                 throw new BriefingFetchException("URL 非法：" + current);
             }
-            HttpResponse<byte[]> response;
+            HttpResponse<InputStream> response;
             try {
-                response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+                response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
             } catch (HttpTimeoutException e) {
                 throw new BriefingFetchException("超时 " + timeout.toSeconds() + "s 无响应", e);
             } catch (SSLHandshakeException e) {
@@ -373,11 +376,14 @@ public class JdkHttpTransport implements HttpTransport {
             if (status >= 300 && status < 400) {
                 String location = response.headers().firstValue("location").orElse(null);
                 if (location == null || location.isBlank()) {
+                    closeBody(response);
                     throw new BriefingFetchException("HTTP " + status + "（缺少 Location）");
                 }
                 if (hop == MAX_REDIRECTS) {
+                    closeBody(response);
                     throw new BriefingFetchException("重定向次数超过 " + MAX_REDIRECTS);
                 }
+                closeBody(response);
                 current = resolveAndValidateRedirect(current, location);
                 continue;
             }
@@ -398,9 +404,48 @@ public class JdkHttpTransport implements HttpTransport {
         throw new BriefingFetchException("重定向次数超过 " + MAX_REDIRECTS);
     }
 
-    private byte[] decompress(HttpResponse<byte[]> response, String url) {
+    private byte[] decompress(HttpResponse<InputStream> response, String url) {
         String encoding = response.headers().firstValue("content-encoding").orElse("");
-        return decompressBody(response.body(), encoding, url, MAX_RAW_BODY_BYTES, MAX_DECOMPRESSED_BYTES);
+        // 先流式限读，再解压：ofByteArray() 会在返回前把不限大小的响应整段读进堆，
+        // 那样 5MB 上限只是事后检查，挡不住源站先把内存打爆。
+        byte[] raw = readBody(response.body(), url, MAX_RAW_BODY_BYTES);
+        return decompressBody(raw, encoding, url, MAX_RAW_BODY_BYTES, MAX_DECOMPRESSED_BYTES);
+    }
+
+    /** 流式读取响应体并累计字节，超限立即中止；由调用方持有响应，这里负责关闭流。 */
+    static byte[] readBody(InputStream in, String url, int maxRaw) {
+        if (in == null) return new byte[0];
+        ByteArrayOutputStream out = new ByteArrayOutputStream(Math.min(8192, maxRaw));
+        byte[] buffer = new byte[8192];
+        int total = 0;
+        try {
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                total += read;
+                if (total > maxRaw) {
+                    throw new BriefingFetchException("响应体过大（超过 " + maxRaw + " 字节）: " + url);
+                }
+                out.write(buffer, 0, read);
+            }
+        } catch (IOException e) {
+            throw new BriefingFetchException("读取响应失败: " + url, e);
+        } finally {
+            try {
+                in.close();
+            } catch (IOException ignored) {
+                // 关闭失败不影响已读数据
+            }
+        }
+        return out.toByteArray();
+    }
+
+    /** 重定向时不再读取本次响应体，必须关闭流，否则连接与缓冲区会泄漏。 */
+    private static void closeBody(HttpResponse<InputStream> response) {
+        try {
+            if (response.body() != null) response.body().close();
+        } catch (IOException ignored) {
+            // 关闭失败由 HttpClient 自行回收
+        }
     }
 
     /** 限额显式传参，便于用极小样本测试边界；生产调用传类常量。 */
