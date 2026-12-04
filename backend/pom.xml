@@ -1,13 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--
-  [RECONSTRUCTED-POM] —— 不是原始文件
-  原始 backend/pom.xml 未被完整恢复（只捞回若干编辑片段，见同目录 pom.fragments.txt）。
-  本文件依据两处硬证据重建，仅用于"能否构建/启动"的验证：
-    1) 残留片段中出现的：spring-boot-starter-webmvc、org.xerial:sqlite-jdbc:3.53.4.0、
-       <java.version>21</java.version>、<kb.finalName>、spring-boot-maven-plugin
-    2) 本机 ~/.m2 里该项目已缓存的构件集合（Spring Boot 4.1.1 的 starter-webmvc / jdbc /
-       security / validation / jackson / tomcat-runtime 及对应 *-test starter）
--->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">

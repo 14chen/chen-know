@@ -588,7 +588,7 @@ _repaired-originals/         12 个「修复前原件」
 _suspect/ _heuristic/ _partial/
 orig_path = deepseekhums.old\work\知识库\...
 dest_path = F:\dsh-recover\final\知识库\...
-backend/pom.xml 自带注释：[RECONSTRUCTED-POM] —— 不是原始文件
+backend/pom.xml 的来源说明已移到 README.md（pom 内不再保留 [RECONSTRUCTED-POM] 注释）
 ```
 
 恢复是有损的：**部分文件被灌入了别的文件的内容**（MFT 记录与实际内容错配）。
