@@ -46,7 +46,8 @@ function Sparkline({ points }: { points: StarPoint[] }) {
 
 export default function WeeklyOverview({ ctx }: { ctx: ViewProps['ctx'] }) {
   const [weeks, setWeeks] = useState<WeekRow[]>([])
-  const [isoWeek, setIsoWeek] = useState(ctx.params.week ?? '')
+  // 周次以 URL 为唯一真相：ctx.navigate 是异步落盘后跳转，本地 state 会被反向同步立刻回滚
+  const isoWeek = ctx.params.week ?? ''
   const [detail, setDetail] = useState<Detail | null>(null)
   const [theme, setTheme] = useState('')
   const [stars, setStars] = useState<Record<string, StarPoint[]>>({})
@@ -55,19 +56,15 @@ export default function WeeklyOverview({ ctx }: { ctx: ViewProps['ctx'] }) {
   const [error, setError] = useState('')
   const drawerRef = useRef<HTMLDialogElement | null>(null)
 
-  // 反向同步：地址栏直接改 week= 或浏览器前进/后退时，下拉框与详情必须跟随
-  useEffect(() => {
-    const fromUrl = ctx.params.week ?? ''
-    if (fromUrl && fromUrl !== isoWeek) setIsoWeek(fromUrl)
-  }, [ctx.params.week, isoWeek])
-
   useEffect(() => {
     let alive = true
     request<WeekRow[]>('/api/weekly/weeks')
       .then((rows) => {
         if (!alive) return
         setWeeks(rows)
-        if (!ctx.params.week && !isoWeek && rows.length) setIsoWeek(rows[0].isoWeek)
+        if (!ctx.params.week && rows.length) {
+          ctx.navigate('weekly', { week: rows[0].isoWeek })
+        }
         setLoading(false)
       })
       .catch((err) => { if (alive) { setError(describeApiError(err)); setLoading(false) } })
@@ -117,7 +114,6 @@ export default function WeeklyOverview({ ctx }: { ctx: ViewProps['ctx'] }) {
   }, [selected])
 
   const chooseWeek = useCallback((value: string) => {
-    setIsoWeek(value)
     setTheme('')
     ctx.navigate('weekly', { week: value })
   }, [ctx])
@@ -193,7 +189,7 @@ export default function WeeklyOverview({ ctx }: { ctx: ViewProps['ctx'] }) {
       ) : (
         <ul className="vw-weekly__projlist">
           {projects.map((p) => (
-            <li key={p.source + p.repo}>
+            <li key={p.source + p.repo} className="vw-weekly__projrow">
               <button type="button" onClick={() => setSelected(p)}>
                 <span className="vw-weekly__projrank">#{p.rank}</span>
                 <strong>{p.repo}</strong>
@@ -201,20 +197,19 @@ export default function WeeklyOverview({ ctx }: { ctx: ViewProps['ctx'] }) {
                 <span className="vw-weekly__projdelta">
                   {p.weeklyStars != null ? `+${p.weeklyStars.toLocaleString()}` : '新进榜'}
                 </span>
-                {p.url ? (
-                  <a
-                    className="vw-weekly__projlink"
-                    href={p.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={p.url}
-                    aria-label={`打开仓库：${externalLinkLabel(p.url)}`}
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    打开仓库
-                  </a>
-                ) : null}
               </button>
+              {p.url ? (
+                <a
+                  className="vw-weekly__projlink"
+                  href={p.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={p.url}
+                  aria-label={`打开仓库：${externalLinkLabel(p.url)}`}
+                >
+                  打开仓库
+                </a>
+              ) : null}
             </li>
           ))}
         </ul>

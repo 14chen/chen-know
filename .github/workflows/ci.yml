@@ -47,11 +47,19 @@ jobs:
       - name: Vite 构建（产物写入 backend/src/main/resources/static）
         run: node node_modules/vite/bin/vite.js build
 
+      - name: 上传前端构建产物（供后端 job 打包）
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-static
+          path: backend/src/main/resources/static
+          if-no-files-found: error
+
       - name: 依赖安全审计（high 及以上阻断）
         run: pnpm audit --audit-level=high
 
   backend:
-    name: 后端门禁（460 个测试 + 打包）
+    name: 后端门禁（全量测试 + 打包）
+    needs: frontend
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -68,6 +76,12 @@ jobs:
       # 本机 mvnw.cmd 仍有占位符未替换（优化方案 v2 P0-2），CI 用 setup-java 提供的 Maven。
       - name: Maven 全量测试
         run: mvn -B test
+
+      - name: 下载前端构建产物（覆盖已提交静态，保证打包的是本次构建结果）
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-static
+          path: backend/src/main/resources/static
 
       - name: Maven 打包（含前端静态产物）
         run: mvn -B -DskipTests package

@@ -331,11 +331,16 @@
 }
 .vw-weekly__themes button.is-active { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .vw-weekly__projlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
-.vw-weekly__projlist button {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); width: 100%; padding: var(--sp-2);
-  border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+.vw-weekly__projrow {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2);
+  border-radius: var(--r-sm);
 }
-.vw-weekly__projlist button:hover { background: var(--bg-muted); }
+.vw-weekly__projrow:hover { background: var(--bg-muted); }
+/* a 必须是 button 的兄弟节点：a 嵌在 button 里是非法 HTML，点击行为不可靠 */
+.vw-weekly__projlist button {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); flex: 1 1 auto; min-width: 0;
+  border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
 .vw-weekly__projrank { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .vw-weekly__projdelta { margin-left: auto; color: var(--success); font-variant-numeric: tabular-nums; }
 .vw-weekly__drawer {

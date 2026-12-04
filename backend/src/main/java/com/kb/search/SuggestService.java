@@ -38,7 +38,7 @@ public class SuggestService {
             return List.of();
         }
         int cap = Math.max(1, Math.min(limit <= 0 ? DEFAULT_LIMIT : limit, MAX_LIMIT));
-        String pattern = "%" + escapeLike(query) + "%";
+        String pattern = "%" + com.kb.common.SqlLike.escape(query) + "%";
         Set<String> seen = new LinkedHashSet<>();
         List<SuggestItem> items = new ArrayList<>(cap);
 
@@ -81,10 +81,5 @@ public class SuggestService {
             return text;
         }
         return text.substring(0, text.offsetByCodePoints(0, MAX_QUERY_CHARS));
-    }
-
-    /** LIKE 里的通配符必须转义，否则用户输入 {@code %} 会变成全表匹配。 */
-    static String escapeLike(String text) {
-        return com.kb.common.SqlLike.escape(text);
     }
 }

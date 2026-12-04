@@ -103,6 +103,8 @@ export default function ItemsPanel({ ctx, runId }: { ctx: ViewProps['ctx']; runI
   const [feedback, setFeedback] = useState<Record<string, string>>({})
   const [showDuplicates, setShowDuplicates] = useState(false)
   const drawerRef = useRef<HTMLDialogElement | null>(null)
+  /** 本地已推给 URL 的 q；反向同步遇到它时视为自己的回声，不覆盖用户继续输入的内容 */
+  const lastPushedQRef = useRef<string | null>(null)
 
   // 原生 <dialog> + showModal()：浏览器负责 Escape 关闭、焦点管理与其余页面 inert
   useEffect(() => {
@@ -112,22 +114,27 @@ export default function ItemsPanel({ ctx, runId }: { ctx: ViewProps['ctx']; runI
     if (!selected && dialog.open) dialog.close()
   }, [selected])
 
+  // 只依赖 navigate：ctx 里 items/selectedId 等字段换了会让防抖计时器被反复清除
+  const navigate = ctx.navigate
   const syncUrl = useCallback((next: { theme?: string; q?: string; page?: number }) => {
-    ctx.navigate('briefing', {
+    navigate('briefing', {
       theme: next.theme || undefined,
       q: next.q || undefined,
       page: next.page && next.page > 1 ? next.page : undefined,
     })
-  }, [ctx])
+  }, [navigate])
 
   // 反向同步：浏览器前进/后退或外部跳转改变 URL 时，本地筛选状态必须跟随
   useEffect(() => {
     const nextTheme = ctx.params.theme ?? ''
     const nextQ = ctx.params.q ?? ''
     const nextPage = normalizePage(ctx.params.page)
+    const isEcho = lastPushedQRef.current !== null && nextQ === lastPushedQRef.current
     setTheme((prev) => (prev === nextTheme ? prev : nextTheme))
-    setQ((prev) => (prev === nextQ ? prev : nextQ))
-    setDraftQ((prev) => (prev === nextQ ? prev : nextQ))
+    if (!isEcho) {
+      setQ((prev) => (prev === nextQ ? prev : nextQ))
+      setDraftQ((prev) => (prev === nextQ ? prev : nextQ))
+    }
     setPage((prev) => (prev === nextPage ? prev : nextPage))
   }, [ctx.params.theme, ctx.params.q, ctx.params.page])
 
@@ -136,6 +143,7 @@ export default function ItemsPanel({ ctx, runId }: { ctx: ViewProps['ctx']; runI
     if (draftQ === q) return
     const timer = window.setTimeout(() => {
       const next = draftQ.trim()
+      lastPushedQRef.current = next
       setQ(next)
       syncUrl({ theme, q: next, page: 1 })
       setPage(1)
