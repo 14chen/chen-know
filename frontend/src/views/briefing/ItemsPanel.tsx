@@ -101,6 +101,7 @@ export default function ItemsPanel({ ctx, runId }: { ctx: ViewProps['ctx']; runI
   const [total, setTotal] = useState(0)
   const [selected, setSelected] = useState<BriefingItemView | null>(null)
   const [feedback, setFeedback] = useState<Record<string, string>>({})
+  const [showDuplicates, setShowDuplicates] = useState(false)
   const drawerRef = useRef<HTMLDialogElement | null>(null)
 
   // 原生 <dialog> + showModal()：浏览器负责 Escape 关闭、焦点管理与其余页面 inert
@@ -213,6 +214,11 @@ export default function ItemsPanel({ ctx, runId }: { ctx: ViewProps['ctx']; runI
     }
   }, [ctx])
 
+  // N-04：今日必读按 url 在全部条目里默认折叠；不改 note 正文、不引入已读存储
+  const topUrls = new Set(top.map((item) => item.url))
+  const duplicateCount = items.filter((item) => topUrls.has(item.url)).length
+  const visibleItems = showDuplicates ? items : items.filter((item) => !topUrls.has(item.url))
+
   if (error) {
     return <p className="vw-brief__progress" role="alert">条目加载失败：{error}</p>
   }
@@ -251,19 +257,31 @@ export default function ItemsPanel({ ctx, runId }: { ctx: ViewProps['ctx']; runI
             </label>
           </div>
         </div>
-        <div className="vw-brief__themes" role="group" aria-label="按主题筛选">
+        <div className="vw-brief__themes" role="group" aria-label="条目筛选与重复项显示">
           <button type="button" aria-pressed={theme === ''} className={theme === '' ? 'is-active' : ''}
             onClick={() => { setTheme(''); setPage(1); syncUrl({ q, page: 1 }) }}>全部</button>
           {THEMES.map((name) => (
             <button type="button" key={name} aria-pressed={theme === name} className={theme === name ? 'is-active' : ''}
               onClick={() => { setTheme(name); setPage(1); syncUrl({ theme: name, q, page: 1 }) }}>{name}</button>
           ))}
+          {duplicateCount > 0 ? (
+            <button type="button" className={'vw-brief__dup-toggle' + (showDuplicates ? ' is-active' : '')}
+              aria-pressed={showDuplicates} onClick={() => setShowDuplicates((value) => !value)}>
+              {showDuplicates ? '隐藏今日必读条目' : `显示今日必读中的 ${duplicateCount} 条`}
+            </button>
+          ) : null}
         </div>
-        {items.length === 0 ? (
-          <div className="vw-brief__card-body"><EmptyState title="没有匹配的条目" desc="换个主题或关键词试试。" /></div>
+        {visibleItems.length === 0 ? (
+          <div className="vw-brief__card-body">
+            {items.length > 0 && duplicateCount > 0 ? (
+              <EmptyState title="本页条目都在今日必读里" desc="已折叠，点上方「显示今日必读中的…」可在此查看。" />
+            ) : (
+              <EmptyState title="没有匹配的条目" desc="换个主题或关键词试试。" />
+            )}
+          </div>
         ) : (
           <ul className="vw-brief__pick">
-            {items.map((item) => (
+            {visibleItems.map((item) => (
               <ItemCard key={item.url} item={item} onOpen={() => setSelected(item)}
                 feedback={feedback[item.url]} onFeedback={(value) => void sendFeedback(item, value)} />
             ))}
