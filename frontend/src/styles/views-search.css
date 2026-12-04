@@ -53,6 +53,45 @@
   min-width: 0;
 }
 
+/* 最近搜索词常驻 chips：与浮层共用 history，点一下即重新搜索 */
+.vw-search-chips {
+  flex: 0 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.vw-search-chips__label {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.vw-search-chips button.vw-chip {
+  font: inherit;
+  cursor: pointer;
+}
+
+.vw-search-chips button.vw-chip:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.vw-search-chips__clear {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--accent);
+  cursor: pointer;
+  border-radius: var(--r-sm);
+}
+
+.vw-search-chips__clear:hover {
+  text-decoration: underline;
+}
+
 .vw-search-pop {
   position: absolute;
   z-index: 40;

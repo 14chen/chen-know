@@ -597,6 +597,17 @@ export default function SearchView({ ctx }: ViewProps) {
             onChange={(event) => navWith({ to: event.target.value || undefined })}
           />
         </div>
+        {history.length > 0 ? (
+          <div className="vw-search-chips" role="group" aria-label="最近搜索词">
+            <span className="vw-search-chips__label">最近搜索</span>
+            {history.slice(0, 5).map((keyword) => (
+              <button type="button" className="vw-chip" key={keyword} onClick={() => applyKeyword(keyword)}>
+                {keyword}
+              </button>
+            ))}
+            <button type="button" className="vw-search-chips__clear" onClick={clearHistory}>清空</button>
+          </div>
+        ) : null}
       </div>
 
       <div className="vw__body">
