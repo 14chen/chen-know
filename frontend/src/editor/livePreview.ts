@@ -30,6 +30,7 @@ import {
   type WidgetType,
 } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
+import { safeExternalUrl } from '@/components/Linkify'
 import { parseInlineTag, safeStyleText, type ColorProp } from './format'
 import {
   BulletWidget,
@@ -72,7 +73,10 @@ const INLINE_CODE = Decoration.mark({ class: 'cm-kb-code-inline' })
 const HTML_MARK = Decoration.mark({ tagName: 'mark', class: 'cm-kb-hl' })
 const HTML_UNDERLINE = Decoration.mark({ tagName: 'u', class: 'cm-kb-u' })
 /** 正文里能点的链接（Link 标签 / <自动链接> / 裸 URL） */
-const LINK_MARK = Decoration.mark({ class: 'cm-kb-link' })
+const LINK_MARK = Decoration.mark({
+  class: 'cm-kb-link',
+  attributes: { role: 'link', tabindex: '0' },
+})
 /** 浅色底纹上强制深色文字，保证深色主题下仍可读 */
 const HTML_BG_TINT = 'cm-kb-bg-tint'
 
@@ -645,6 +649,19 @@ function linkUrlAt(state: EditorState, pos: number): string | null {
   return null
 }
 
+/** 只让 http(s) 进入真实锚点；javascript:/data: 等协议一律不打开。 */
+function openExternal(raw: string): boolean {
+  const safe = safeExternalUrl(raw)
+  if (!safe) return false
+  // 用 <a target=_blank> 而不是 window.open：不吃弹窗拦截，也尊重浏览器的「新标签/新窗口」偏好
+  const a = document.createElement('a')
+  a.href = safe
+  a.target = '_blank'
+  a.rel = 'noopener noreferrer'
+  a.click()
+  return true
+}
+
 /**
  * 阅读态点击正文链接直接跳转（简报/周报的地址就是给点开用的）；编辑态不抢点击。
  * 三条边界：
@@ -659,21 +676,34 @@ const linkClickHandler = EditorView.domEventHandlers({
     if (e.button !== 0 || e.detail > 1) return false
     const pos = view.posAtCoords({ x: e.clientX, y: e.clientY })
     if (pos == null) return false
-    const url = linkUrlAt(view.state, pos)
-    if (!url) return false
+    const raw = linkUrlAt(view.state, pos)
+    if (!raw || !openExternal(raw)) return false
     e.preventDefault()
-    // 用 <a target=_blank> 而不是 window.open：不吃弹窗拦截，也尊重浏览器的「新标签/新窗口」偏好
-    const a = document.createElement('a')
-    a.href = url
-    a.target = '_blank'
-    a.rel = 'noopener noreferrer'
-    a.click()
+    return true
+  },
+})
+
+/** 阅读态链接键盘可达：Tab 聚焦 .cm-kb-link 后 Enter/Space 打开。 */
+const linkKeyHandler = EditorView.domEventHandlers({
+  keydown(e, view) {
+    if (view.state.facet(EditorView.editable)) return false
+    if (e.key !== 'Enter' && e.key !== ' ') return false
+    const target = e.target as HTMLElement | null
+    if (!target?.classList.contains('cm-kb-link')) return false
+    const raw = [0, target.textContent?.length ?? 0]
+      .map((offset) => view.posAtDOM(target, offset))
+      .map((pos) => linkUrlAt(view.state, pos))
+      .find((url) => url != null)
+    if (!raw || !openExternal(raw)) return false
+    e.preventDefault()
     return true
   },
 })
 
 export function livePreview(cfg: LivePreviewConfig): Extension {
   return [
+    linkClickHandler,
+    linkKeyHandler,
     ViewPlugin.fromClass(
     class {
       decorations: DecorationSet

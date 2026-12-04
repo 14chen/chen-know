@@ -97,6 +97,32 @@ try {
   check('正文链接不含 javascript: 协议', unsafe.js === 0, JSON.stringify(unsafe))
   await page.eval(`(async () => { await fetch('/api/notes/${probe.id}', { method: 'DELETE' }) })()`)
 
+  // 真实点击路径：阅读态点 [文字](javascript:…) 不得执行脚本，也不得创建新标签
+  const clickProbe = await page.eval(`(async () => {
+    const r = await fetch('/api/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: '协议点击探针', content: '安全探针' + String.fromCharCode(10) + '[恶意链接](javascript:window.__pwned=1)' }) })
+    return await r.json()
+  })()`)
+  await page.eval(`localStorage.setItem('kb.read.mode', '1')`)
+  await page.eval(`location.hash = "#/notes/${clickProbe.id}"`)
+  await page.send('Page.reload', { ignoreCache: true })
+  await page.waitFor('document.readyState === "complete"', { timeout: 20000 })
+  await page.waitFor('document.querySelector(".cm-kb-link")?.textContent.includes("恶意链接")', { timeout: 15000 })
+  await sleep(300)
+  const linkFacts = await page.eval(`(() => { const a = document.querySelector('.cm-kb-link'); return {
+    role: a?.getAttribute('role'), tabindex: a?.getAttribute('tabindex') } })()`)
+  check('阅读态链接有可聚焦的 link 语义', linkFacts.role === 'link' && linkFacts.tabindex === '0', JSON.stringify(linkFacts))
+  const clickRect2 = await page.rectOf('.cm-kb-link')
+  if (clickRect2) await page.clickRect(clickRect2)
+  await sleep(700)
+  const pwned = await page.eval('window.__pwned === 1')
+  const targets2 = await browser.cdp.send('Target.getTargets')
+  const opened2 = targets2.targetInfos.filter((t) => t.type === 'page' && /^https?:/.test(t.url) && !t.url.includes(BASE))
+  check('阅读态点击 javascript: 链接不执行脚本、不跳转',
+    !pwned && opened2.length === 0, `pwned=${pwned} opened=${opened2.map((t) => t.url).join(', ')}`)
+  for (const t of opened2) await browser.cdp.send('Target.closeTarget', { targetId: t.targetId })
+  await page.eval(`(async () => { await fetch('/api/notes/${clickProbe.id}', { method: 'DELETE' }) })()`)
+
   check('无 console 错误', page.consoleErrors.length === 0, page.consoleErrors.slice(0, 3).join(' | '))
   const failed = results.filter((r) => !r.ok)
   console.log(`RESULT ${results.length - failed.length}/${results.length}`)

@@ -10,6 +10,7 @@
  * 注意：`erasableSyntaxOnly` 禁用构造函数参数属性，字段必须显式声明 + 赋值。
  */
 import { WidgetType } from '@codemirror/view'
+import { safeExternalUrl } from '@/components/Linkify'
 
 export interface LiveHandlers {
   /** 点击 [[双链]] 时调用 */
@@ -285,7 +286,12 @@ function appendLinkText(frag: DocumentFragment, text: string): void {
       a.rel = 'noopener noreferrer'
       frag.appendChild(a)
     }
-    last = start + href.length
+    // 尖括号是语法标记要隐藏；裸 URL 的尾部标点不属于链接，保留为文本
+    if (m[1] === undefined) {
+      const tail = m[0].slice(href.length)
+      if (tail) frag.appendChild(document.createTextNode(tail))
+    }
+    last = m.index + m[0].length
   }
   if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)))
 }
@@ -315,12 +321,18 @@ function renderInline(text: string): DocumentFragment {
       el.textContent = m[6]
       frag.appendChild(el)
     } else if (m[7] !== undefined) {
-      const a = document.createElement('a')
-      a.textContent = m[7] || m[8]
-      a.href = m[8]
-      a.target = '_blank'
-      a.rel = 'noopener noreferrer'
-      frag.appendChild(a)
+      // 单元格 Markdown 链接同样走协议白名单：javascript: 不能变成可点 href
+      const safe = safeExternalUrl(m[8])
+      if (safe) {
+        const a = document.createElement('a')
+        a.textContent = m[7] || m[8]
+        a.href = safe
+        a.target = '_blank'
+        a.rel = 'noopener noreferrer'
+        frag.appendChild(a)
+      } else {
+        frag.appendChild(document.createTextNode(m[0]))
+      }
     } else if (m[9] !== undefined) {
       const chip = document.createElement('span')
       chip.className = 'cm-kb-chip'
