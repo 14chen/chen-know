@@ -11,14 +11,9 @@ import com.kb.analysis.AnalysisResult;
 import com.kb.analysis.StructuredAnalysisService;
 import com.kb.note.NoteService;
 import com.kb.ops.RunMetricsService;
-import com.kb.quality.QualityGate;
-import com.kb.quality.QualityInput;
-import com.kb.quality.QualityProperties;
-import com.kb.quality.QualityReportRepository;
 import com.kb.quality.QualityResult;
 import com.kb.run.RunLauncher;
 import com.kb.run.RunProgressRepository;
-import com.kb.user.KbPrincipal;
 import com.kb.user.SpaceRepository;
 import com.kb.user.UserAccount;
 import com.kb.user.UserRepository;
@@ -66,11 +61,8 @@ public class BriefingService {
     private final FolderRepository folderRepository;
     private final UserRepository userRepository;
     private final SpaceRepository spaceRepository;
-    private final BriefingEnricher enricher;
     private final BriefingAttachmentIndex attachmentIndex;
-    private final QualityGate qualityGate;
-    private final QualityReportRepository qualityRepository;
-    private final QualityProperties qualityProperties;
+    private final BriefingEnrichService enrichService;
     private final BriefingItemRepository itemRepository;
     private final StructuredAnalysisService analysis;
     private final BriefingPersonalizer personalizer;
@@ -86,9 +78,8 @@ public class BriefingService {
 
     public BriefingService(BriefingProperties properties, BriefingFetcherRegistry registry,
             BriefingRepository repository, NoteService noteService, FolderRepository folderRepository,
-            UserRepository userRepository, SpaceRepository spaceRepository, BriefingEnricher enricher,
-            BriefingAttachmentIndex attachmentIndex, QualityGate qualityGate,
-            QualityReportRepository qualityRepository, QualityProperties qualityProperties,
+            UserRepository userRepository, SpaceRepository spaceRepository,
+            BriefingAttachmentIndex attachmentIndex, BriefingEnrichService enrichService,
             BriefingItemRepository itemRepository, StructuredAnalysisService analysis,
             BriefingPersonalizer personalizer, RunLauncher launcher, RunProgressRepository runProgress,
             RunMetricsService metrics, SourceHealthService sourceHealth, BriefingFetchService fetchService,
@@ -100,11 +91,8 @@ public class BriefingService {
         this.folderRepository = folderRepository;
         this.userRepository = userRepository;
         this.spaceRepository = spaceRepository;
-        this.enricher = enricher;
         this.attachmentIndex = attachmentIndex;
-        this.qualityGate = qualityGate;
-        this.qualityRepository = qualityRepository;
-        this.qualityProperties = qualityProperties;
+        this.enrichService = enrichService;
         this.itemRepository = itemRepository;
         this.analysis = analysis;
         this.personalizer = personalizer;
@@ -306,15 +294,17 @@ public class BriefingService {
                 log.info("简报跨源去重: 合并 {} 条近重复到 {} 个簇（印证数 >1）", semanticDuplicates, clusters);
             }
 
-            Map<String, BriefingEnricher.Enrichment> enrichments = enrich(spaceId, userId, includedItems);
+            Map<String, BriefingEnricher.Enrichment> enrichments =
+                    enrichService.enrich(spaceId, userId, includedItems);
             enrichDoneMs = System.currentTimeMillis();
             runProgress.stage(spaceId, "briefing", runId, "quality_ai", includedItems.size(), includedItems.size());
             if (runProgress.isCancelled(spaceId, "briefing", runId)) {
                 return cancelledRun(runId, checked, spaceId, now, startedMillis);
             }
-            List<BriefingRenderer.Block> blocks = buildBlocks(includedItems, enrichments);
+            List<BriefingRenderer.Block> blocks = BriefingEnrichService.buildBlocks(includedItems, enrichments);
             // 质量闸门只评分与降级，不删条目：正文完整性优先（P1 明确边界）
-            Map<String, QualityResult> quality = scoreIncludedItems(spaceId, includedItems, enrichments);
+            Map<String, QualityResult> quality =
+                    enrichService.scoreIncludedItems(spaceId, includedItems, enrichments);
             // 条目明细只写新表，note 正文格式完全不变
             persistItems(runId, spaceId, includedItems, enrichments, quality);
             qualityDoneMs = System.currentTimeMillis();
@@ -431,25 +421,6 @@ public class BriefingService {
         return failed <= tolerated ? "success" : "partial";
     }
 
-    /** 一条入选条目（还没富化）。{@code ordinal} 是它在源内的序号，用于附件原始名。 */
-    private record IncludedItem(BriefingSource source, String title, String url, String summary, Integer score,
-            int ordinal, String publishedAt, Integer comments, int corroboration, List<String> sourceLinks,
-            String topComment) {
-
-        IncludedItem(BriefingSource source, String title, String url, String summary, Integer score,
-                int ordinal, String publishedAt, Integer comments, String topComment) {
-            this(source, title, url, summary, score, ordinal, publishedAt, comments, 1, List.of(), topComment);
-        }
-
-        /** 近重复合并：印证数 +1，并记下新发现的来源链接。 */
-        IncludedItem corroborated(String sourceName, String url) {
-            List<String> links = new ArrayList<>(sourceLinks);
-            links.add(sourceName + "|" + url);
-            return new IncludedItem(source, title, url, summary, score, ordinal, publishedAt, comments,
-                    corroboration + 1, links, topComment);
-        }
-    }
-
     /** 找与候选指纹近重复的第一个已有簇；找不到返回 -1。 */
     private static int findCluster(java.util.Set<String> candidate,
             List<java.util.Set<String>> fingerprints) {
@@ -459,60 +430,6 @@ public class BriefingService {
             }
         }
         return -1;
-    }
-
-    /** 翻译 + 文章页 + 配图；关掉两个开关时直接空转。 */
-    private Map<String, BriefingEnricher.Enrichment> enrich(long spaceId, long userId,
-            List<IncludedItem> items) {
-        if (items.isEmpty() || (!properties.isTranslate() && !properties.isFetchArticle())) {
-            return Map.of();
-        }
-        List<BriefingEnricher.Target> targets = items.stream()
-                .map(item -> new BriefingEnricher.Target(item.url(), item.title(), item.summary(),
-                        item.source().id(), item.ordinal()))
-                .toList();
-        try {
-            return enricher.enrichAll(new KbPrincipal(userId, "", "", "member", spaceId), targets);
-        } catch (RuntimeException e) {
-            // 富化是锦上添花，挂了也要继续出简报
-            log.warn("简报富化整体失败，按原文输出: {}", e.toString());
-            return Map.of();
-        }
-    }
-
-    /**
-     * 对「富化后的最终文本」评分：这样坏译文、模板摘要都能被抓到。
-     * 结果落 content_quality 供报告查询；低分条目仍留在正文，只在未来的「今日必读」里排除。
-     */
-    private Map<String, QualityResult> scoreIncludedItems(long spaceId, List<IncludedItem> items,
-            Map<String, BriefingEnricher.Enrichment> enrichments) {
-        Map<String, QualityResult> results = new LinkedHashMap<>();
-        if (!qualityProperties.isEnabled() || items.isEmpty()) {
-            return results;
-        }
-        List<String> priors = new ArrayList<>();
-        String now = Times.format(Instant.now(clock));
-        int downgraded = 0;
-        for (IncludedItem item : items) {
-            BriefingEnricher.Enrichment enrichment = enrichments.getOrDefault(item.url(),
-                    BriefingEnricher.Enrichment.EMPTY);
-            String title = enrichment.displayTitle() == null || enrichment.displayTitle().isBlank()
-                    ? item.title() : enrichment.displayTitle();
-            String summary = enrichment.displaySummary() == null || enrichment.displaySummary().isBlank()
-                    ? item.summary() : enrichment.displaySummary();
-            QualityResult result = qualityGate.evaluate(new QualityInput(title, summary, List.copyOf(priors)));
-            results.put(item.url(), result);
-            priors.add(summary == null ? "" : summary);
-            qualityRepository.save(spaceId, "briefing", item.url(), result, now);
-            if (!result.accepted()) {
-                downgraded++;
-                log.debug("简报条目降级保留: {} score={} reasons={}", item.url(), result.score(),
-                        result.reasons());
-            }
-        }
-        log.info("简报质量闸门: 检查 {} 条，降级保留 {} 条，必读候选 {} 条",
-                items.size(), downgraded, items.size() - downgraded);
-        return results;
     }
 
     /** 写入条目明细（Top5/主题/反馈用的新表）。AI 失败或个性化失败都只留空字段，不影响简报。 */
@@ -547,31 +464,6 @@ public class BriefingService {
                     item.topComment()));
         }
         itemRepository.saveAll(spaceId, records);
-    }
-
-    /** 按源顺序装块；有译文就用译文，并保留原题做对照，配图插在条目下面。 */
-    private static List<BriefingRenderer.Block> buildBlocks(List<IncludedItem> items,
-            Map<String, BriefingEnricher.Enrichment> enrichments) {
-        List<BriefingRenderer.Block> blocks = new ArrayList<>();
-        for (BriefingSource source : BriefingSources.ALL) {
-            List<BriefingRenderer.Item> rendered = new ArrayList<>();
-            for (IncludedItem item : items) {
-                if (!item.source().id().equals(source.id())) {
-                    continue;
-                }
-                BriefingEnricher.Enrichment enrichment = enrichments.getOrDefault(item.url(),
-                        BriefingEnricher.Enrichment.EMPTY);
-                String title = enrichment.displayTitle() == null || enrichment.displayTitle().isBlank()
-                        ? item.title() : enrichment.displayTitle();
-                String summary = enrichment.displaySummary() == null || enrichment.displaySummary().isBlank()
-                        ? item.summary() : enrichment.displaySummary();
-                String originalTitle = title.equals(item.title()) ? null : item.title();
-                rendered.add(new BriefingRenderer.Item(title, item.url(), summary, item.score(),
-                        originalTitle, enrichment.imageRef(), item.publishedAt()));
-            }
-            blocks.add(new BriefingRenderer.Block(source.name(), source.category(), rendered, source.id()));
-        }
-        return blocks;
     }
 
     /** 按名字找现有目录；没有就返回 null（契约要求：不自动建目录）。 */
