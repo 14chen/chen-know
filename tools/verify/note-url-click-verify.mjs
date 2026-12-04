@@ -83,7 +83,7 @@ try {
       body: JSON.stringify({ title: '链接协议探针', content: '| 列 |\\n|---|\\n| [点我](javascript:window.__pwned=1) |' }) })
     return await r.json()
   })()`)
-  await page.send('Page.navigate', { url: `${BASE}/#/notes/${probe.id}` })
+  await page.eval(`location.hash = "#/notes/${probe.id}"`)
   await page.send('Page.reload', { ignoreCache: true })
   await page.waitFor('document.readyState === "complete"', { timeout: 20000 })
   await sleep(600)
