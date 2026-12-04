@@ -31,11 +31,19 @@ public class BriefingFetchService {
         this.sourceHealth = sourceHealth;
     }
 
+    /**
+     * 唯一跳过判定：黑名单与冷却共用同一口径，抓取与编排都必须走这里，
+     * 否则 attempted/failed 的分母会和实际请求过的源不一致。
+     */
+    public String skipReason(long spaceId, BriefingSource source) {
+        if (properties.isSkipped(source.id())) return BriefingService.SKIPPED_REASON;
+        return sourceHealth.coolingReason(spaceId, source.id());
+    }
+
     /** 多源并行（虚拟线程）；跳过黑名单与冷却中的源，单源超时/异常归一为 SourceFetch。 */
     public Map<String, SourceFetch> fetchAll(long spaceId, int perSource) {
         List<BriefingFetcher> fetchers = registry.all().stream()
-                .filter(fetcher -> !properties.isSkipped(fetcher.source().id()))
-                .filter(fetcher -> sourceHealth.coolingReason(spaceId, fetcher.source().id()) == null)
+                .filter(fetcher -> skipReason(spaceId, fetcher.source()) == null)
                 .toList();
         Map<String, SourceFetch> results = new LinkedHashMap<>(fetchers.size());
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {

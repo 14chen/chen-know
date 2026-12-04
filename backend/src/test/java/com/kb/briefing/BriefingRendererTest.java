@@ -22,7 +22,7 @@ class BriefingRendererTest {
     }
 
     @Test
-    @DisplayName("外部 URL 被包在 < > 且剥掉尖括号/控制字符，不能注入 Markdown/HTML")
+    @DisplayName("外部 URL 剥掉尖括号/控制字符并转义 Markdown 结构符，不能注入链接")
     void escapesExternalUrl() {
         String malicious = "https://openai.com/x<script>alert(1)</script>\n[click](http://evil)";
         String markdown = BriefingRenderer.render(doc(List.of(
@@ -30,8 +30,19 @@ class BriefingRendererTest {
                         new BriefingRenderer.Item("标题", malicious, "摘要", null, null, null, null)))));
         assertTrue(markdown.contains("链接：https://openai.com/"), markdown);
         assertFalse(markdown.contains("链接：<https://openai.com/"), "note 正文格式冻结：链接行不包尖括号");
-        assertTrue(!markdown.contains("<script>"), markdown);
-        assertTrue(!markdown.contains("\n[click]("), markdown);
+        assertFalse(markdown.contains("<script>"), markdown);
+        assertFalse(markdown.contains("[click]("), markdown);
+    }
+
+    @Test
+    @DisplayName("URL 里的 []() 被转义，不能形成 Markdown 链接")
+    void escapesMarkdownStructureInUrl() {
+        String malicious = "https://evil.com/x[click](javascript:alert(1))";
+        String markdown = BriefingRenderer.render(doc(List.of(
+                block("OpenAI", BriefingSources.CAT_LEAD, "openai",
+                        new BriefingRenderer.Item("标题", malicious, "摘要", null, null, null, null)))));
+        assertFalse(markdown.contains("[click]("), markdown);
+        assertTrue(markdown.contains("链接：https://evil.com/"), markdown);
     }
 
     @Test

@@ -12,9 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -254,14 +252,31 @@ public class ExportService {
             return cached;
         }
         Set<Long> visiting = new HashSet<>();
-        Deque<String> parts = new ArrayDeque<>();
+        List<FolderRow> chain = new ArrayList<>();
         FolderRow current = folder;
-        while (current != null && visiting.add(current.id())) {
-            parts.addFirst(FileNames.sanitizeSegment(current.name()));
+        String base = null;
+        boolean cyclic = false;
+        while (current != null) {
+            String hit = cache.get(current.id());
+            if (hit != null) {
+                base = hit;
+                break;
+            }
+            if (!visiting.add(current.id())) {
+                cyclic = true;
+                break;
+            }
+            chain.add(current);
             current = current.parentId() == null ? null : byId.get(current.parentId());
         }
-        String path = String.join("/", parts);
-        cache.put(folder.id(), path);
+        String path = base == null ? "" : base;
+        for (int index = chain.size() - 1; index >= 0; index--) {
+            FolderRow node = chain.get(index);
+            String name = FileNames.sanitizeSegment(node.name());
+            path = path.isEmpty() ? name : path + "/" + name;
+            // 成环时路径任意截断，不写缓存，避免把不稳定结果固化下来
+            if (!cyclic) cache.put(node.id(), path);
+        }
         return path;
     }
 

@@ -34,4 +34,18 @@ class ExportPathCycleTest {
         assertEquals("技术", ExportService.resolvePath(root, byId, new HashMap<>()));
         assertEquals("技术/Java", ExportService.resolvePath(child, byId, new HashMap<>()));
     }
+
+    @Test
+    @DisplayName("共享 cache 时祖先路径也写入缓存，深层目录不再重复解析")
+    void cachesAncestors() {
+        FolderRow root = new FolderRow(1L, null, "技术");
+        FolderRow parent = new FolderRow(2L, 1L, "后端");
+        FolderRow child = new FolderRow(3L, 2L, "Java");
+        Map<Long, FolderRow> byId = Map.of(1L, root, 2L, parent, 3L, child);
+        Map<Long, String> cache = new HashMap<>();
+        assertEquals("技术/后端/Java", ExportService.resolvePath(child, byId, cache));
+        assertEquals("技术", cache.get(1L));
+        assertEquals("技术/后端", cache.get(2L));
+        assertEquals("技术/后端/Java", cache.get(3L));
+    }
 }

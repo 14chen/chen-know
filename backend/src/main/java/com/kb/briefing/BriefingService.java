@@ -66,7 +66,6 @@ public class BriefingService {
     private final RunLauncher launcher;
     private final RunProgressRepository runProgress;
     private final RunMetricsService metrics;
-    private final SourceHealthService sourceHealth;
     private final BriefingFetchService fetchService;
     private final Clock clock;
 
@@ -79,8 +78,7 @@ public class BriefingService {
             BriefingAttachmentIndex attachmentIndex, BriefingEnrichService enrichService,
             BriefingPersistService persistService, StructuredAnalysisService analysis,
             RunLauncher launcher, RunProgressRepository runProgress,
-            RunMetricsService metrics, SourceHealthService sourceHealth, BriefingFetchService fetchService,
-            Clock clock) {
+            RunMetricsService metrics, BriefingFetchService fetchService, Clock clock) {
         this.properties = properties;
         this.registry = registry;
         this.repository = repository;
@@ -95,7 +93,6 @@ public class BriefingService {
         this.launcher = launcher;
         this.runProgress = runProgress;
         this.metrics = metrics;
-        this.sourceHealth = sourceHealth;
         this.fetchService = fetchService;
         this.clock = clock;
     }
@@ -233,16 +230,11 @@ public class BriefingService {
             List<java.util.Set<String>> seenFingerprints = new ArrayList<>();
             int semanticDuplicates = 0;
             for (BriefingSource source : registry.sourcesInOrder()) {
-                if (properties.isSkipped(source.id())) {
-                    // 已知不可达（反爬）：不请求、不计失败、不影响 status
-                    report.add(new SourceReportEntry(source.id(), true, 0, SKIPPED_REASON, true));
-                    skipped.add(source.name() + "：" + SKIPPED_REASON);
-                    continue;
-                }
-                String cooling = sourceHealth.coolingReason(spaceId, source.id());
-                if (cooling != null) {
-                    report.add(new SourceReportEntry(source.id(), true, 0, cooling, true));
-                    skipped.add(source.name() + "：" + cooling);
+                // 与抓取阶段共用同一跳过判定，attempted/failed 的分母才不会漂移
+                String skipReason = fetchService.skipReason(spaceId, source);
+                if (skipReason != null) {
+                    report.add(new SourceReportEntry(source.id(), true, 0, skipReason, true));
+                    skipped.add(source.name() + "：" + skipReason);
                     continue;
                 }
                 BriefingFetchService.SourceFetch result = fetched.getOrDefault(source.id(),

@@ -155,11 +155,16 @@ public final class BriefingRenderer {
             out.append("\n原题：").append(safe(item.originalTitle())).append('\n');
         }
         if (item.url() != null && !item.url().isBlank()) {
-            // 外部 URL 一律视为不可信：剥掉尖括号/控制字符，避免注入额外 Markdown/HTML。
+            // 外部 URL 一律视为不可信：剥掉尖括号/控制字符，并把 Markdown 结构符转义，
+            // 否则 https://x/[click](javascript:…) 会在正文里变成可点链接。
             // 不包尖括号——note 正文格式冻结，历史上链接行就是「链接：<裸 URL>」。
             String safeUrl = item.url().trim()
                     .replace("<", "").replace(">", "")
-                    .replaceAll("[\\x00-\\x1F\\x7F]", "");
+                    .replaceAll("[\\x00-\\x1F\\x7F]", "")
+                    .replace("\\", "%5C")
+                    .replace("[", "%5B").replace("]", "%5D")
+                    .replace("(", "%28").replace(")", "%29")
+                    .replace("`", "%60");
             out.append("\n链接：").append(safeUrl).append('\n');
         }
         if (item.imageRef() != null && !item.imageRef().isBlank()) {
