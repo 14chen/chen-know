@@ -35,12 +35,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import java.util.concurrent.ExecutorService;
 import org.springframework.dao.DataAccessException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -84,6 +78,7 @@ public class BriefingService {
     private final RunProgressRepository runProgress;
     private final RunMetricsService metrics;
     private final SourceHealthService sourceHealth;
+    private final BriefingFetchService fetchService;
     private final Clock clock;
 
     /** spaceId → 正在跑；同一空间并发第二个请求直接 409（BRIEFING.md §6）。 */
@@ -96,7 +91,8 @@ public class BriefingService {
             QualityReportRepository qualityRepository, QualityProperties qualityProperties,
             BriefingItemRepository itemRepository, StructuredAnalysisService analysis,
             BriefingPersonalizer personalizer, RunLauncher launcher, RunProgressRepository runProgress,
-            RunMetricsService metrics, SourceHealthService sourceHealth, Clock clock) {
+            RunMetricsService metrics, SourceHealthService sourceHealth, BriefingFetchService fetchService,
+            Clock clock) {
         this.properties = properties;
         this.registry = registry;
         this.repository = repository;
@@ -116,6 +112,7 @@ public class BriefingService {
         this.runProgress = runProgress;
         this.metrics = metrics;
         this.sourceHealth = sourceHealth;
+        this.fetchService = fetchService;
         this.clock = clock;
     }
 
@@ -234,7 +231,8 @@ public class BriefingService {
         long qualityDoneMs = 0;
         int qualityDowngraded = 0;
         try {
-            Map<String, SourceFetch> fetched = fetchAll(spaceId, properties.getPerSource());
+            Map<String, BriefingFetchService.SourceFetch> fetched =
+                    fetchService.fetchAll(spaceId, properties.getPerSource());
             checked = fetched.values().stream().mapToInt(result -> result.items().size()).sum();
             fetchDoneMs = System.currentTimeMillis();
             runProgress.stage(spaceId, "briefing", runId, "enriching", checked, checked);
@@ -263,8 +261,8 @@ public class BriefingService {
                     skipped.add(source.name() + "：" + cooling);
                     continue;
                 }
-                SourceFetch result = fetched.getOrDefault(source.id(),
-                        new SourceFetch(source, List.of(), false, "未抓取到结果"));
+                BriefingFetchService.SourceFetch result = fetched.getOrDefault(source.id(),
+                        new BriefingFetchService.SourceFetch(source, List.of(), false, "未抓取到结果"));
                 int sourceCount = 0;
                 for (RawItem raw : result.items()) {
                     String url = BriefingUrls.normalize(raw.url());
@@ -412,44 +410,6 @@ public class BriefingService {
                 0, 0, 0, checked, 0, 0);
         log.info("简报已取消: run={} space={}", runId, spaceId);
         return new BriefingRunResponse(runId, "cancelled", checked, 0, null, List.of());
-    }
-
-    /** 多源并行（虚拟线程）：只抓不在 skip-sources 里的源；单源失败只影响自己。 */
-    private Map<String, SourceFetch> fetchAll(long spaceId, int perSource) {
-        List<BriefingFetcher> fetchers = registry.all().stream()
-                .filter(fetcher -> !properties.isSkipped(fetcher.source().id()))
-                .filter(fetcher -> sourceHealth.coolingReason(spaceId, fetcher.source().id()) == null)
-                .toList();
-        Map<String, SourceFetch> results = new java.util.LinkedHashMap<>(fetchers.size());
-        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            List<Future<List<RawItem>>> futures = new ArrayList<>(fetchers.size());
-            for (BriefingFetcher fetcher : fetchers) {
-                futures.add(executor.submit(() -> fetcher.fetch(perSource)));
-            }
-            for (int index = 0; index < fetchers.size(); index++) {
-                BriefingSource source = fetchers.get(index).source();
-                Duration budget = BriefingSources.budget(source.id());
-                long started = System.currentTimeMillis();
-                boolean ok = false;
-                try {
-                    results.put(source.id(), new SourceFetch(source, futures.get(index).get(
-                            budget.toSeconds(), TimeUnit.SECONDS), true, null));
-                    ok = true;
-                } catch (TimeoutException e) {
-                    futures.get(index).cancel(true);
-                    results.put(source.id(), new SourceFetch(source, List.of(), false,
-                            "超时 " + budget.toSeconds() + "s 无响应"));
-                } catch (ExecutionException e) {
-                    results.put(source.id(), new SourceFetch(source, List.of(), false, describe(e.getCause())));
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    results.put(source.id(), new SourceFetch(source, List.of(), false, "抓取被中断"));
-                } finally {
-                    sourceHealth.record(spaceId, source.id(), ok, System.currentTimeMillis() - started);
-                }
-            }
-        }
-        return results;
     }
 
     /**
@@ -614,18 +574,6 @@ public class BriefingService {
         return blocks;
     }
 
-    private static String describe(Throwable error) {
-        if (error == null) {
-            return "未知错误";
-        }
-        if (error instanceof BriefingFetchException) {
-            String message = error.getMessage();
-            return message == null || message.isBlank() ? "抓取失败" : message;
-        }
-        String message = error.getMessage();
-        return error.getClass().getSimpleName() + (message == null || message.isBlank() ? "" : " " + message);
-    }
-
     /** 按名字找现有目录；没有就返回 null（契约要求：不自动建目录）。 */
     private Long resolveFolder(long spaceId, String folderName) {
         if (folderName == null || folderName.isBlank()) {
@@ -671,9 +619,6 @@ public class BriefingService {
             rows.add(row);
         }
         return MiniJson.write(rows);
-    }
-
-    private record SourceFetch(BriefingSource source, List<RawItem> items, boolean ok, String error) {
     }
 
     /** 「生成于」用的墙钟格式（契约 §4 示例是本地时间）。 */
