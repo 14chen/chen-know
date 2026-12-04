@@ -6,8 +6,6 @@ import com.kb.folder.FolderRepository;
 import com.kb.folder.FolderRow;
 import com.kb.note.CreateNoteRequest;
 import com.kb.note.NoteDetail;
-import com.kb.analysis.AnalysisRequest;
-import com.kb.analysis.AnalysisResult;
 import com.kb.analysis.StructuredAnalysisService;
 import com.kb.note.NoteService;
 import com.kb.ops.RunMetricsService;
@@ -63,9 +61,8 @@ public class BriefingService {
     private final SpaceRepository spaceRepository;
     private final BriefingAttachmentIndex attachmentIndex;
     private final BriefingEnrichService enrichService;
-    private final BriefingItemRepository itemRepository;
+    private final BriefingPersistService persistService;
     private final StructuredAnalysisService analysis;
-    private final BriefingPersonalizer personalizer;
     private final RunLauncher launcher;
     private final RunProgressRepository runProgress;
     private final RunMetricsService metrics;
@@ -80,8 +77,8 @@ public class BriefingService {
             BriefingRepository repository, NoteService noteService, FolderRepository folderRepository,
             UserRepository userRepository, SpaceRepository spaceRepository,
             BriefingAttachmentIndex attachmentIndex, BriefingEnrichService enrichService,
-            BriefingItemRepository itemRepository, StructuredAnalysisService analysis,
-            BriefingPersonalizer personalizer, RunLauncher launcher, RunProgressRepository runProgress,
+            BriefingPersistService persistService, StructuredAnalysisService analysis,
+            RunLauncher launcher, RunProgressRepository runProgress,
             RunMetricsService metrics, SourceHealthService sourceHealth, BriefingFetchService fetchService,
             Clock clock) {
         this.properties = properties;
@@ -93,9 +90,8 @@ public class BriefingService {
         this.spaceRepository = spaceRepository;
         this.attachmentIndex = attachmentIndex;
         this.enrichService = enrichService;
-        this.itemRepository = itemRepository;
+        this.persistService = persistService;
         this.analysis = analysis;
-        this.personalizer = personalizer;
         this.launcher = launcher;
         this.runProgress = runProgress;
         this.metrics = metrics;
@@ -306,7 +302,7 @@ public class BriefingService {
             Map<String, QualityResult> quality =
                     enrichService.scoreIncludedItems(spaceId, includedItems, enrichments);
             // 条目明细只写新表，note 正文格式完全不变
-            persistItems(runId, spaceId, includedItems, enrichments, quality);
+            persistService.persistItems(runId, spaceId, includedItems, enrichments, quality);
             qualityDoneMs = System.currentTimeMillis();
             qualityDowngraded = (int) quality.values().stream().filter(result -> !result.accepted()).count();
             runProgress.stage(spaceId, "briefing", runId, "rendering", includedItems.size(), includedItems.size());
@@ -430,40 +426,6 @@ public class BriefingService {
             }
         }
         return -1;
-    }
-
-    /** 写入条目明细（Top5/主题/反馈用的新表）。AI 失败或个性化失败都只留空字段，不影响简报。 */
-    private void persistItems(long runId, long spaceId, List<IncludedItem> items,
-            Map<String, BriefingEnricher.Enrichment> enrichments, Map<String, QualityResult> quality) {
-        List<IncludedItem> sorted = new ArrayList<>(items);
-        sorted.sort((a, b) -> Integer.compare(
-                quality.getOrDefault(b.url(), QualityResult.EMPTY).score(),
-                quality.getOrDefault(a.url(), QualityResult.EMPTY).score()));
-        List<BriefingItem> records = new ArrayList<>();
-        for (int index = 0; index < sorted.size(); index++) {
-            IncludedItem item = sorted.get(index);
-            BriefingEnricher.Enrichment enrichment = enrichments.getOrDefault(item.url(),
-                    BriefingEnricher.Enrichment.EMPTY);
-            String title = enrichment.displayTitle() == null || enrichment.displayTitle().isBlank()
-                    ? item.title() : enrichment.displayTitle();
-            String summary = enrichment.displaySummary() == null || enrichment.displaySummary().isBlank()
-                    ? item.summary() : enrichment.displaySummary();
-            QualityResult qr = quality.getOrDefault(item.url(), QualityResult.EMPTY);
-            AnalysisResult analyzed = analysis.analyze(spaceId, "briefing", item.url(),
-                    new AnalysisRequest(title, summary, item.source().id())).orElse(null);
-            String theme = BriefingTheme.classify(analyzed == null ? List.of() : analyzed.tags(), title, summary);
-            Engagement engagement = new Engagement(
-                    item.score() == null ? 0 : item.score(),
-                    item.comments() == null ? 0 : item.comments(), item.corroboration());
-            records.add(new BriefingItem(runId, item.url(), title, summary, item.source().id(), theme,
-                    qr.score(), qr.accepted(), index + 1,
-                    analyzed == null ? List.of() : analyzed.keyPoints(),
-                    analyzed == null ? null : analyzed.whyItMatters(),
-                    personalizer.relatedTitles(spaceId, title),
-                    engagement.weight(), engagement.level(), item.corroboration(), item.sourceLinks(),
-                    item.topComment()));
-        }
-        itemRepository.saveAll(spaceId, records);
     }
 
     /** 按名字找现有目录；没有就返回 null（契约要求：不自动建目录）。 */
