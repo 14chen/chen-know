@@ -1,6 +1,6 @@
 # Spec: 开源周报模块优化 — V1
 
-Status: proposed
+Status: implemented (2026-12-06) — `920123c` 共享轮询，`662e629` 体验 API 卡片，`62e20f3` 错误态修复
 
 ## Objective
 
@@ -70,10 +70,10 @@ type Card = { noteId: number | null; title: string; repo: string; source: string
 
 ## Success Criteria
 
-- [ ] `weekly/index.tsx` 不再引用 `getNote` / `extractValueLine` / `extractRepoMeta`。
-- [ ] 项目卡片与 Top3/抽屉使用同一 `projects` 数据源，字段一致。
-- [ ] 周报页详情请求数固定，不随项目数增长。
-- [ ] 成功 run 正常回显；全量后端测试与前端门禁通过。
+- [x] `weekly/index.tsx` 不再引用 `getNote` / `extractValueLine` / `extractRepoMeta`。
+- [x] 项目卡片与 Top3/抽屉使用同一 `projects` 数据源，字段一致。
+- [x] 周报页详情请求数固定，不随项目数增长。
+- [x] 成功 run 正常回显；全量后端测试与前端门禁通过。
 
 ## Out of Scope (Deferred)
 

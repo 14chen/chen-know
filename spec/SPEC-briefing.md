@@ -1,6 +1,6 @@
 # Spec: AI 简报模块优化 — V1
 
-Status: proposed
+Status: implemented (2026-12-06) — `920123c` 共享轮询，`416bf84` 过滤构造器
 
 ## Objective
 
@@ -60,9 +60,9 @@ private static void appendFilters(StringBuilder sql, List<Object> args, long spa
 
 ## Success Criteria
 
-- [ ] 简报视图使用共享轮询，成功 run 无假超时。
-- [ ] `list` / `count` 共用过滤构造器，代码无逐行重复条件。
-- [ ] 相关测试与全量后端测试通过；前端 tsc/lint/build 通过。
+- [x] 简报视图使用共享轮询，成功 run 无假超时。
+- [x] `list` / `count` 共用过滤构造器，代码无逐行重复条件。
+- [x] 相关测试与全量后端测试通过；前端 tsc/lint/build 通过。
 
 ## Out of Scope (Deferred)
 

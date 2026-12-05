@@ -1,6 +1,6 @@
 # Spec: 运行生命周期 — V1
 
-Status: proposed
+Status: implemented (2026-12-06) — `63344fb` 进度终态归一，`920123c` 共享轮询
 
 ## Objective
 
@@ -70,10 +70,10 @@ export async function pollRunProgress(
 
 ## Success Criteria
 
-- [ ] `RunProgressRepository.finish()` 将 `success` / `partial` 归一为 `done`，`failed` / `cancelled` 原样保存。
-- [ ] `RunLifecycleApiTest` 新增成功路径用例并通过；全量后端测试 0 失败。
-- [ ] `frontend/src/api/run.ts` 提供共享轮询函数，两处视图不再各自手写 600 次循环。
-- [ ] CDP 验收显示成功 run 在预期时间内进入结果区，不出现「进度轮询超时」。
+- [x] `RunProgressRepository.finish()` 将 `success` / `partial` 归一为 `done`，`failed` / `cancelled` 原样保存。
+- [x] `RunLifecycleApiTest` 新增成功路径用例并通过；全量后端测试 0 失败。
+- [x] `frontend/src/api/run.ts` 提供共享轮询函数，两处视图不再各自手写 600 次循环。
+- [x] CDP 验收显示成功 run 在预期时间内进入结果区，不出现「进度轮询超时」。
 
 ## Out of Scope (Deferred)
 
