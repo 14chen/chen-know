@@ -120,7 +120,7 @@ $mvnCmd = Get-Command mvn -ErrorAction SilentlyContinue
 if ($SkipTest) {
     Add-Result 'WARN' '后端测试已跳过（-SkipTest）' ''
 } elseif ($null -eq $mvnCmd) {
-    Add-Result 'WARN' '跳过：本机没有 mvn' 'backend/mvnw.cmd 修好后可用；当前无法执行 77 个测试类'
+    Add-Result 'WARN' '跳过：本机没有 mvn' 'backend/mvnw.cmd 修好后可用；当前无法执行后端全量测试'
 } else {
     Invoke-Step 'mvn -B test' $be 'mvn' @('-B', 'test') | Out-Null
 }
