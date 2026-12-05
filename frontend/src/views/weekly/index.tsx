@@ -18,9 +18,6 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, describeApiError, request } from '@/api/client'
-import { listFolders } from '@/api/folders'
-import { getNote, listNotes } from '@/api/notes'
-import type { FolderNode, NoteListItem } from '@/api/types'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { EmptyState } from '@/components/EmptyState'
@@ -41,9 +38,7 @@ interface WeeklyRunDetail {
 }
 import '@/styles/views-weekly.css'
 
-const WEEKLY_FOLDER = '开源周报'
 const WEEK_PATTERN = /^\d{4}-W\d{2}$/
-const CONCURRENCY = 4
 
 /* ------------------------------------------------------------ 契约类型 */
 
@@ -61,101 +56,27 @@ interface WeeklyRunRow {
   error?: string | null
 }
 
-interface RepoMeta {
-  weeklyStars: string | null
-  totalStars: string | null
+/** 体验 API 的项目行：卡片只消费结构化字段，不再从笔记正文反解析 */
+interface ProjectWeek {
+  source: string
+  repo: string
+  title: string
+  noteId: number | null
+  weeklyStars: number | null
+  totalStars: number | null
   language: string | null
+  rank: number
+  theme: string
 }
 
-/* ------------------------------------------------------------ 正文解析 */
-
-/** 找「一句话价值」：优先 `**一句话价值**：`，退回「为什么值得看」首段；都没有则 null */
-export function extractValueLine(content: string): string | null {
-  const lines = content.split(/\r?\n/)
-  const explicit = lines.find((line) => /^\*\*一句话价值\*\*\s*[:：]/.test(line.trim()))
-  if (explicit) {
-    const text = explicit.replace(/^\*\*一句话价值\*\*\s*[:：]\s*/, '').trim()
-    if (text) return text
-  }
-  // 表格写法：| 一句话价值 | xxx |
-  const tableRow = lines.find((line) => /^\|\s*一句话价值\s*\|/.test(line.trim()))
-  if (tableRow) {
-    const cells = tableRow.split('|').map((cell) => cell.trim()).filter(Boolean)
-    if (cells.length >= 2 && cells[1]) return cells[1]
-  }
-  const headingIndex = lines.findIndex((line) => /^##\s*为什么值得看\s*$/.test(line.trim()))
-  if (headingIndex >= 0) {
-    for (let i = headingIndex + 1; i < lines.length; i += 1) {
-      const text = lines[i].trim()
-      if (!text) continue
-      if (text.startsWith('#')) break
-      return text
-    }
-  }
-  return null
+interface WeekDetail {
+  isoWeek: string
+  projects: ProjectWeek[]
 }
 
-/** 解析「本周新增 / 总星 / 语言」：先认 blockquote 元信息行，再认表格；解析不到就是 null */
-export function extractRepoMeta(content: string): RepoMeta {
-  const meta: RepoMeta = { weeklyStars: null, totalStars: null, language: null }
-  const lines = content.split(/\r?\n/)
-
-  const quote = lines.find((line) => /^>/.test(line.trim()))
-  if (quote) {
-    const cleaned = quote
-      .replace(/^\s*>\s*/, '')
-      .replace(/\*\*/g, '')
-      .replace(/⭐/g, '')
-      .trim()
-    const parts = cleaned.split('·').map((part) => part.trim()).filter(Boolean)
-    for (const part of parts) {
-      if (/^\d{4}-W\d{2}$/.test(part)) continue
-      const weekly = part.match(/^本周新增\s*([+\-]?[\d,]+|—.*)$/)
-      if (weekly) {
-        meta.weeklyStars = /^[+\-]?[\d,]+$/.test(weekly[1]) ? weekly[1] : null
-        continue
-      }
-      const total = part.match(/^总星\s*([\d.,]+k?|未标注)$/i)
-      if (total) {
-        meta.totalStars = /未标注/.test(total[1]) ? null : total[1]
-        continue
-      }
-      if (!meta.language && /^[A-Za-z][A-Za-z0-9+#.\- ]{0,20}$/.test(part)) meta.language = part
-    }
-  }
-
-  // 表格写法兜底
-  for (const line of lines) {
-    const row = line.trim()
-    if (!row.startsWith('|')) continue
-    const cells = row.split('|').map((cell) => cell.trim()).filter(Boolean)
-    if (cells.length < 2) continue
-    if (/^本周新增$/.test(cells[0])) {
-      // 后端输出形如 `**+7,539** ⭐`；星号与 emoji 都要剥掉，否则 chip 永远解析不出
-      const value = cells[1].replace(/\*\*/g, '').replace(/⭐/g, '').trim()
-      if (/^[+\-]?[\d,]+$/.test(value)) meta.weeklyStars = value
-    } else if (/^总星$/.test(cells[0])) {
-      const value = cells[1].replace(/\*\*/g, '').trim()
-      if (/^[\d.,]+k?$/i.test(value)) meta.totalStars = value
-    } else if (/^语言$/.test(cells[0])) {
-      meta.language = cells[1] || null
-    }
-  }
-  return meta
-}
-
-/** 在「开源周报」下挑 ISO 周最大的子目录（字符串比较即可，格式零填充） */
-export function pickLatestWeek(tree: FolderNode[], rootName = WEEKLY_FOLDER): FolderNode | null {
-  const root = tree.find((node) => node.name.trim() === rootName)
-  if (!root) return null
-  const weeks = root.children.filter((child) => WEEK_PATTERN.test(child.name.trim()))
-  if (weeks.length === 0) return null
-  return weeks.slice().sort((a, b) => a.name.localeCompare(b.name)).pop() ?? null
-}
-
-function sourceOf(title: string): 'github' | 'gitee' | 'other' {
-  if (/^\[GitHub\]/i.test(title)) return 'github'
-  if (/^\[Gitee\]/i.test(title)) return 'gitee'
+function sourceOf(source: string): 'github' | 'gitee' | 'other' {
+  if (/^github$/i.test(source)) return 'github'
+  if (/^gitee$/i.test(source)) return 'gitee'
   return 'other'
 }
 
@@ -175,15 +96,21 @@ type Banner =
   | { kind: 'failed'; message: string; retryable: boolean }
 
 interface WeeklyCard {
-  note: NoteListItem
-  value: string | null
-  meta: RepoMeta
+  noteId: number | null
+  title: string
+  source: 'github' | 'gitee' | 'other'
+  repo: string
+  weeklyStars: number | null
+  totalStars: number | null
+  language: string | null
+  theme: string
+  rank: number
 }
 
 /* ---------------------------------------------------------------- 视图 */
 
 export default function WeeklyView({ ctx }: ViewProps) {
-  const [week, setWeek] = useState<FolderNode | null>(null)
+  const [week, setWeek] = useState<string | null>(null)
   const [cards, setCards] = useState<WeeklyCard[]>([])
   const [runs, setRuns] = useState<WeeklyRunRow[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -207,47 +134,38 @@ export default function WeeklyView({ ctx }: ViewProps) {
     setStatus('loading')
     setError('')
     try {
-      const [tree, runData] = await Promise.all([
-        listFolders(controller.signal),
+      const [weeks, runData] = await Promise.all([
+        request<Array<{ isoWeek: string; projects: number }>>('/api/weekly/weeks', { signal: controller.signal })
+          .catch(() => [] as Array<{ isoWeek: string; projects: number }>),
         request<{ items: WeeklyRunRow[] }>('/api/weekly/runs?limit=10', { signal: controller.signal }).catch(() => ({
           items: [] as WeeklyRunRow[],
         })),
       ])
       if (controller.signal.aborted) return
       setRuns(runData.items ?? [])
-      const latest = pickLatestWeek(tree)
+      const latest = weeks.map((row) => row.isoWeek).filter((value) => WEEK_PATTERN.test(value)).sort().pop() ?? null
       setWeek(latest)
       if (!latest) {
         setCards([])
         setStatus('ready')
         return
       }
-      const page = await listNotes({ folderId: latest.id, size: 50, signal: controller.signal })
-      if (controller.signal.aborted) return
-      const items = page.items ?? []
-      // 逐篇取正文解析：并发 4，单篇失败只影响那一张卡
-      const queue = [...items]
-      const out: WeeklyCard[] = []
-      const workers = Array.from({ length: CONCURRENCY }, async () => {
-        for (;;) {
-          const note = queue.shift()
-          if (!note || controller.signal.aborted) return
-          let value: string | null = null
-          let meta: RepoMeta = { weeklyStars: null, totalStars: null, language: null }
-          try {
-            const detail = await getNote(note.id, controller.signal)
-            value = extractValueLine(detail.content)
-            meta = extractRepoMeta(detail.content)
-          } catch {
-            /* 取不到就只显示标题与摘要 */
-          }
-          out.push({ note, value, meta })
-        }
+      // 结构化体验 API：一次拿齐项目字段，不再逐篇取正文反解析
+      const detail = await request<WeekDetail>(`/api/weekly/week/${encodeURIComponent(latest)}`, {
+        signal: controller.signal,
       })
-      await Promise.all(workers)
       if (controller.signal.aborted) return
-      out.sort((a, b) => a.note.id - b.note.id)
-      setCards(out)
+      setCards(detail.projects.map((project) => ({
+        noteId: project.noteId,
+        title: project.title,
+        source: sourceOf(project.source),
+        repo: project.repo,
+        weeklyStars: project.weeklyStars,
+        totalStars: project.totalStars,
+        language: project.language,
+        theme: project.theme,
+        rank: project.rank,
+      })))
       setStatus('ready')
     } catch (err) {
       if (controller.signal.aborted) return
@@ -355,9 +273,9 @@ export default function WeeklyView({ ctx }: ViewProps) {
   }, [])
 
   const groups = useMemo(() => {
-    const github = cards.filter((card) => sourceOf(card.note.title) === 'github')
-    const gitee = cards.filter((card) => sourceOf(card.note.title) === 'gitee')
-    const other = cards.filter((card) => sourceOf(card.note.title) === 'other')
+    const github = cards.filter((card) => card.source === 'github')
+    const gitee = cards.filter((card) => card.source === 'gitee')
+    const other = cards.filter((card) => card.source === 'other')
     return { github, gitee, other }
   }, [cards])
 
@@ -474,7 +392,7 @@ export default function WeeklyView({ ctx }: ViewProps) {
           <section className="vw-weekly__section" ref={listRef}>
             <div className="vw-weekly__section-head">
               <h2 className="vw-weekly__section-title">
-                本周项目{week ? <span className="vw-weekly__week">{week.name}</span> : null}
+                本周项目{week ? <span className="vw-weekly__week">{week}</span> : null}
               </h2>
               <span className="vw-weekly__faint">
                 {cards.length > 0 ? cards.length + ' 个项目' : '暂无'}
@@ -562,22 +480,25 @@ function RepoGroup({ title, items, ctx }: { title: string; items: WeeklyCard[]; 
       </h3>
       <ul className="vw-weekly__cards">
         {items.map((card) => (
-          <li key={card.note.id}>
+          <li key={card.source + card.repo}>
             <button
               type="button"
               className="vw-weekly__card"
-              onClick={() => ctx.openNote(card.note.id)}
-              title={card.note.title}
+              onClick={() => { if (card.noteId !== null) ctx.openNote(card.noteId) }}
+              disabled={card.noteId === null}
+              title={card.title}
             >
-              <span className="vw-weekly__card-title">{card.note.title}</span>
-              <span className="vw-weekly__card-value">{card.value ?? card.note.excerpt ?? '（暂无摘要）'}</span>
-              {card.meta.weeklyStars || card.meta.totalStars || card.meta.language ? (
+              <span className="vw-weekly__card-title">{card.title}</span>
+              <span className="vw-weekly__card-value">
+                {card.theme ? `${card.theme} · ` : ''}榜第 {card.rank} 名
+              </span>
+              {card.weeklyStars !== null || card.totalStars !== null || card.language ? (
                 <span className="vw-weekly__chips">
-                  {card.meta.weeklyStars ? (
-                    <span className="vw-weekly__chip is-star">本周 +{card.meta.weeklyStars.replace(/^\+/, '')}</span>
+                  {card.weeklyStars !== null ? (
+                    <span className="vw-weekly__chip is-star">本周 +{card.weeklyStars}</span>
                   ) : null}
-                  {card.meta.totalStars ? <span className="vw-weekly__chip">总星 {card.meta.totalStars}</span> : null}
-                  {card.meta.language ? <span className="vw-weekly__chip">{card.meta.language}</span> : null}
+                  {card.totalStars !== null ? <span className="vw-weekly__chip">总星 {card.totalStars}</span> : null}
+                  {card.language ? <span className="vw-weekly__chip">{card.language}</span> : null}
                 </span>
               ) : null}
             </button>
