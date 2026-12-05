@@ -58,12 +58,10 @@ public class BriefingItemRepository {
                 + " ORDER BY rank ASC", MAPPER, spaceId, runId);
     }
 
-    /** 分页列表：theme/minScore/q 都是可选过滤条件。 */
-    public List<BriefingItem> list(long spaceId, Long runId, String theme, Integer minScore, String query,
-            int page, int size) {
-        StringBuilder sql = new StringBuilder("SELECT ").append(COLUMNS).append(" FROM briefing_items")
-                .append(" WHERE space_id = ?");
-        List<Object> args = new ArrayList<>();
+    /** list / count 共用的过滤构造器：条件只写一遍，分页总数永远不会与列表漂移。 */
+    private static void appendFilters(StringBuilder sql, List<Object> args, long spaceId, Long runId,
+            String theme, Integer minScore, String query) {
+        sql.append(" WHERE space_id = ?");
         args.add(spaceId);
         if (runId != null) {
             sql.append(" AND run_id = ?");
@@ -83,6 +81,14 @@ public class BriefingItemRepository {
             args.add(like);
             args.add(like);
         }
+    }
+
+    /** 分页列表：theme/minScore/q 都是可选过滤条件。 */
+    public List<BriefingItem> list(long spaceId, Long runId, String theme, Integer minScore, String query,
+            int page, int size) {
+        StringBuilder sql = new StringBuilder("SELECT ").append(COLUMNS).append(" FROM briefing_items");
+        List<Object> args = new ArrayList<>();
+        appendFilters(sql, args, spaceId, runId, theme, minScore, query);
         sql.append(" ORDER BY quality_score DESC, rank ASC LIMIT ? OFFSET ?");
         args.add(size);
         args.add((page - 1) * size);
@@ -91,27 +97,9 @@ public class BriefingItemRepository {
 
     /** 与 list 使用相同的过滤条件，返回符合条件的总数（分页 total 必须用真实总数）。 */
     public int count(long spaceId, Long runId, String theme, Integer minScore, String query) {
-        StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM briefing_items WHERE space_id = ?");
+        StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM briefing_items");
         List<Object> args = new ArrayList<>();
-        args.add(spaceId);
-        if (runId != null) {
-            sql.append(" AND run_id = ?");
-            args.add(runId);
-        }
-        if (theme != null && !theme.isBlank()) {
-            sql.append(" AND theme = ?");
-            args.add(theme);
-        }
-        if (minScore != null) {
-            sql.append(" AND quality_score >= ?");
-            args.add(minScore);
-        }
-        if (query != null && !query.isBlank()) {
-            sql.append(" AND (title LIKE ? ESCAPE '\\' OR summary LIKE ? ESCAPE '\\')");
-            String like = "%" + com.kb.common.SqlLike.escape(query.trim()) + "%";
-            args.add(like);
-            args.add(like);
-        }
+        appendFilters(sql, args, spaceId, runId, theme, minScore, query);
         Integer total = jdbc.queryForObject(sql.toString(), Integer.class, args.toArray());
         return total == null ? 0 : total;
     }

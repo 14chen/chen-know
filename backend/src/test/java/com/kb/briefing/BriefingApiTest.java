@@ -525,6 +525,22 @@ class BriefingApiTest {
     }
 
     @Test
+    @DisplayName("主题筛选时分页总数与实际返回条数一致")
+    void countMatchesFilteredList() throws Exception {
+        mockMvc.perform(post("/api/briefing/run").session(session)).andExpect(status().isOk());
+        String theme = jdbc.queryForObject(
+                "SELECT theme FROM briefing_items WHERE space_id = ? ORDER BY rank LIMIT 1", String.class, spaceId);
+        assertTrue(theme != null && !theme.isBlank(), "前置条件：库里有带主题的条目");
+        int expected = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM briefing_items WHERE space_id = ? AND theme = ?", Integer.class, spaceId, theme);
+
+        mockMvc.perform(get("/api/briefing/items").param("theme", theme).param("size", "100").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(expected))
+                .andExpect(jsonPath("$.items.length()").value(expected));
+    }
+
+    @Test
     @DisplayName("反馈入参校验：空 url 与非法 feedback 都返回 400 且不写库")
     void feedbackRejectsInvalidInput() throws Exception {
         mockMvc.perform(post("/api/briefing/items/feedback").session(session)
