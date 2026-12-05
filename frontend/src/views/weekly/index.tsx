@@ -26,7 +26,7 @@ import { Button } from '@/components/Button'
 import { EmptyState } from '@/components/EmptyState'
 import { Skeleton } from '@/components/Skeleton'
 import type { ViewProps } from '@/views/types'
-import { cancelRun, getProgress, isTerminal, startRunAsync, type RunProgress } from '@/api/run'
+import { cancelRun, pollRunProgress, startRunAsync, type RunProgress } from '@/api/run'
 import WeeklyOverview from './WeeklyOverview'
 
 interface WeeklyRunDetail {
@@ -271,18 +271,12 @@ export default function WeeklyView({ ctx }: ViewProps) {
       try {
         const started = await startRunAsync('weekly')
         setActiveRunId(started.runId)
-        let current: RunProgress | null = null
-        for (let attempt = 0; attempt < 600; attempt++) {
-          if (!runAliveRef.current) return
-          await new Promise((resolve) => setTimeout(resolve, 500))
-          if (!runAliveRef.current) return
-          current = await getProgress('weekly', started.runId)
-          if (!runAliveRef.current) return
-          setProgress(current)
-          if (isTerminal(current.status) || current.cancelled) break
-        }
+        const current: RunProgress | null = await pollRunProgress('weekly', started.runId, {
+          isAlive: () => runAliveRef.current,
+          onProgress: setProgress,
+        })
         if (!runAliveRef.current) return
-        if (!current || (!isTerminal(current.status) && !current.cancelled)) {
+        if (!current) {
           setBanner({ kind: 'failed', message: '进度轮询超时，请稍后刷新查看结果', retryable: true })
           ctx.toast.error('周报生成超时，请稍后刷新查看结果')
           return

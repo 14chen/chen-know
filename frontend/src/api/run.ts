@@ -31,5 +31,38 @@ export function cancelRun(module: 'briefing' | 'weekly', runId: number): Promise
 }
 
 export function isTerminal(status: string): boolean {
-  return status === 'done' || status === 'failed' || status === 'cancelled'
+  // done 是进度表归一后的终态；success/partial 兼容历史进度行
+  return status === 'done' || status === 'success' || status === 'partial'
+    || status === 'failed' || status === 'cancelled'
+}
+
+export type RunModule = 'briefing' | 'weekly'
+
+/**
+ * 统一的异步运行轮询：固定最大尝试次数与间隔，外部通过 isAlive 协作取消。
+ * @returns 终态进度；超时或外部停止返回 null（由调用方决定提示文案）。
+ */
+export async function pollRunProgress(
+  module: RunModule,
+  runId: number,
+  options: {
+    isAlive: () => boolean
+    onProgress: (progress: RunProgress) => void
+    intervalMs?: number
+    maxAttempts?: number
+  },
+): Promise<RunProgress | null> {
+  const interval = options.intervalMs ?? 500
+  const maxAttempts = options.maxAttempts ?? 600
+  let current: RunProgress | null = null
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    if (!options.isAlive()) return null
+    await new Promise((resolve) => setTimeout(resolve, interval))
+    if (!options.isAlive()) return null
+    current = await getProgress(module, runId)
+    if (!options.isAlive()) return null
+    options.onProgress(current)
+    if (isTerminal(current.status) || current.cancelled) return current
+  }
+  return null
 }

@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, describeApiError, request } from '@/api/client'
-import { cancelRun, getProgress, isTerminal, startRunAsync, type RunProgress } from '@/api/run'
+import { cancelRun, pollRunProgress, startRunAsync, type RunProgress } from '@/api/run'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { EmptyState } from '@/components/EmptyState'
@@ -139,19 +139,13 @@ export default function BriefingView({ ctx }: ViewProps) {
     try {
       const started = await startRunAsync('briefing')
       setActiveRunId(started.runId)
-      let current: RunProgress | null = null
-      // 协作式轮询：完成后再取 run 明细，沿用原有结果区与 toast
-      for (let attempt = 0; attempt < 600; attempt++) {
-        if (!runAliveRef.current) return
-        await new Promise((resolve) => setTimeout(resolve, 500))
-        if (!runAliveRef.current) return
-        current = await getProgress('briefing', started.runId)
-        if (!runAliveRef.current) return
-        setProgress(current)
-        if (isTerminal(current.status) || current.cancelled) break
-      }
+      // 协作式轮询：终态判定与间隔由共享函数统一处理
+      const current: RunProgress | null = await pollRunProgress('briefing', started.runId, {
+        isAlive: () => runAliveRef.current,
+        onProgress: setProgress,
+      })
       if (!runAliveRef.current) return
-      if (!current || (!isTerminal(current.status) && !current.cancelled)) {
+      if (!current) {
         ctx.toast.error('简报生成超时，请稍后刷新查看结果')
         return
       }
