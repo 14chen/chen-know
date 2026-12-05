@@ -1,81 +1,85 @@
-# Spec: 运行生命周期（run-lifecycle）— P2 V1
+# Spec: 运行生命周期 — V1
+
+Status: proposed
 
 ## Objective
 
-消除「点一下按钮白等 15–40 秒」的体验问题，并让多实例部署下不会再重复跑出两条简报/周报：
+异步运行的进度接口必须与前端轮询使用同一套终态语义。当前后端 `RunProgressRepository.finish()` 保存的是业务状态 `success` / `partial` / `failed` / `cancelled`，而前端 `isTerminal()` 只认 `done` / `failed` / `cancelled`：**成功或部分成功的 run 不会被判定为完成**，轮询会跑满 600 次（约 5 分钟）后误报超时。该缺陷同时存在于 AI 简报与开源周报。
 
-- 异步启动：立即返回 `202 + runId`，前端轮询分阶段进度。
-- 分阶段进度：抓取 → 富化 → 质量与 AI → 渲染入库，每阶段显示状态与计数。
-- 协作式取消：用户可标记取消，正在进行的 HTTP 调用不强制打断，但后续阶段跳过。
-- DB 级并发锁：同一空间同时只允许一个 run（多实例也生效）。
+同时，两处视图各自复制了 30 行轮询循环，退避、超时、取消处理的口径容易漂移。
+
+成功标准：
+1. 后端进度接口在 run 成功/部分成功时返回可判定的终态。
+2. 前端两处视图共用同一个轮询函数，成功 run 在预期时间内结束，不再出现假超时。
+3. run 明细里的业务状态仍为 `success` / `partial`（UI 展示语义不变）。
 
 ## Tech Stack
 
-- Java 21 + Spring Boot 4.1 + JdbcTemplate + Spring `@Async`（或直接 ExecutorService）
-- SQLite 部分唯一索引做 run 锁
-- React 前端轮询（`setTimeout` 递归 + 指数退避），不引入新依赖
+- Java 21 / Spring Boot 4.1.1 / SQLite（不变）
+- React 19 / TypeScript / Vite（不变）
+- 现有 `@Service` / `@RestController`，无新增依赖
 
 ## Commands
 
+```bat
+cd backend
+.\mvnw.cmd -q "-Dtest=RunLifecycleApiTest" test
+.\mvnw.cmd -q test
+
+cd frontend
+npx tsc -b
+npm run build
+npm run lint
 ```
-cd backend && .\mvnw.cmd -B -Dtest=RunLifecycleApiTest test
-cd backend && .\mvnw.cmd -B test
-cd frontend && node node_modules\typescript\bin\tsc -b --pretty false
+
+真机验收（需本地 jar 与临时库）：
+
+```bat
+node tools\verify\review-fixes-verify.mjs http://127.0.0.1:8105
 ```
 
 ## Project Structure
 
+- `backend/src/main/java/com/kb/run/RunProgressRepository.java` — 进度状态写入/读取（改动点）
+- `backend/src/test/java/com/kb/briefing/RunLifecycleApiTest.java` — 异步 run 进度契约测试
+- `frontend/src/api/run.ts` — 共享进度接口与轮询函数（改动点）
+- `frontend/src/views/briefing/index.tsx`、`frontend/src/views/weekly/index.tsx` — 消费方
+
+## Code Style
+
+同包内用静态常量收敛魔法值；前端异步工具集中在 `api/`，视图只负责 UI 状态：
+
+```ts
+export async function pollRunProgress(
+  module: RunModule, runId: number, isAlive: () => boolean,
+  onProgress: (p: RunProgress) => void,
+): Promise<RunProgress | null>
 ```
-backend/src/main/java/com/kb/run/
-    RunProgress.java / RunProgressRepository.java    # 阶段状态持久化
-    RunLauncher.java                                  # 异步编排 + 取消标记
-    RunLock.java                                      # DB 级 run 锁
-backend/src/main/java/com/kb/db/SchemaMigrator.java   # run_progress 表 + 部分唯一索引
-frontend/src/views/briefing/index.tsx / weekly/index.tsx  # 轮询与进度条
-```
 
-## API 契约（新增/修改，错误格式沿用 `{error:{code,message}}`）
+## Testing Strategy
 
-| 方法 | 路径 | 说明 |
-|---|---|---|
-| `POST` | `/api/briefing/run?async=true` | → `202 {runId, status:"running"}`；不加参数仍是同步 200（兼容现有验收脚本） |
-| `GET` | `/api/briefing/runs/{id}/progress` | `{runId, status, stage, stageLabel, done, total, cancelled, startedAt, finishedAt}` |
-| `POST` | `/api/briefing/runs/{id}/cancel` | → `{ok:true}`；协作式取消 |
-| 同上 | `/api/weekly/...` | 同语义 |
-
-阶段枚举：`fetching | enriching | quality_ai | rendering | done | failed | cancelled`。
-
-## 并发锁设计
-
-- 在 `briefing_runs` / `weekly_runs` 上加部分唯一索引：
-  `CREATE UNIQUE INDEX IF NOT EXISTS uq_briefing_running ON briefing_runs(space_id) WHERE status='running';`
-- 启动时把超过 30 分钟的 `running` 标记为 `failed`（已有 `markStaleRunningFailed`），避免锁永久卡死。
-- 抢锁失败 → 409（与现有 JVM 内锁行为一致，多实例也生效）。
+- 后端集成测试：异步 run 成功后轮询进度到终态，断言终态值；失败/取消路径保持。
+- 前端无单测框架，用 `tsc -b` + CDP 验收脚本确认真实 run 不再假超时。
+- 变异实验：把终态归一条件反转，后端测试必须失败。
 
 ## Boundaries
 
-- **Always**：同步模式行为不变；取消是协作式的、不打断在途 HTTP；进度查询轻量（单表单行）。
-- **Ask first**：把异步改成默认、强制终止在途请求、改变既有 `POST /run` 响应结构。
-- **Never**：因为进度/取消功能让简报或周报生成失败；在进度里暴露外部内容的原文。
+- Always: 先写失败测试；行为变更不改 note 正文与 run 明细业务状态；每步原子提交。
+- Ask first: 改数据库 schema、加依赖、改 CI；本轮不需要。
+- Never: 删除失败测试、放宽超时掩盖问题、把 `success` 改成 `done` 存进 run 明细表。
 
 ## Success Criteria
 
-1. 同步 `POST /run` 行为与今天完全一致（现有 420 项测试与验收脚本不破）。
-2. `?async=true` 立即返回 202 + runId，后台执行；进度接口能观察到阶段推进。
-3. 取消后不再进入后续阶段，run 最终状态为 `cancelled`。
-4. 同一空间并发第二个 run（同步或异步）返回 409；多实例下也由 DB 索引保证。
-5. 前端在异步模式下显示分阶段进度条，完成后自动刷新列表与外壳数据。
-6. 全量测试与构建通过，真实应用截图确认进度条渲染。
+- [ ] `RunProgressRepository.finish()` 将 `success` / `partial` 归一为 `done`，`failed` / `cancelled` 原样保存。
+- [ ] `RunLifecycleApiTest` 新增成功路径用例并通过；全量后端测试 0 失败。
+- [ ] `frontend/src/api/run.ts` 提供共享轮询函数，两处视图不再各自手写 600 次循环。
+- [ ] CDP 验收显示成功 run 在预期时间内进入结果区，不出现「进度轮询超时」。
 
 ## Out of Scope (Deferred)
 
-- 强制中断在途 HTTP 请求（需要请求级 cancellation，复杂度高）
-- WebSocket/SSE 推送（轮询足够）
-- 分布式任务队列（引入 Redis/Celery 等新依赖）
+- SSE / WebSocket 推送进度（改动大，当前轮询够用）。
+- 跨设备查看他人 run 进度（涉及权限模型）。
 
-## Open Questions（待确认）
+## Open Questions
 
-1. 异步模式保持**可选**（`?async=true`），同步仍是默认，确认吗？
-2. 取消采用协作式（标记后跳过后续阶段，不打断在途请求），确认吗？
-3. 进度阶段用 4 段（抓取/富化/质量与AI/渲染入库）够吗？
-4. DB 锁用部分唯一索引（`WHERE status='running'`）+ 30 分钟僵尸清理，确认吗？
+- 无。终态归一放在后端、业务状态保留在 run 明细，是最小且一致的方案。
