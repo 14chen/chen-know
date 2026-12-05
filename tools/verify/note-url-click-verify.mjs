@@ -58,6 +58,20 @@ try {
     `hit=${hit} opened=${opened.map((t) => t.url).join(', ')} before=${before.url} after=${after}`)
   for (const t of opened) await browser.cdp.send('Target.closeTarget', { targetId: t.targetId })
 
+  // 键盘可达：聚焦阅读态链接后按 Enter，同样在新标签打开
+  await page.eval(`document.querySelector('.cm-kb-link').focus()`)
+  const focused = await page.eval(`document.activeElement?.classList.contains('cm-kb-link')`)
+  for (const type of ['keyDown', 'keyUp']) {
+    await page.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
+  }
+  await sleep(1400)
+  const keyboardTargets = await browser.cdp.send('Target.getTargets')
+  const keyboardOpened = keyboardTargets.targetInfos.filter((t) => t.type === 'page'
+    && /^https?:/.test(t.url) && !t.url.includes(BASE))
+  check('阅读态链接 Enter 可打开', focused === true && keyboardOpened.length > 0,
+    `focused=${focused} opened=${keyboardOpened.map((t) => t.url).join(', ')}`)
+  for (const t of keyboardOpened) await browser.cdp.send('Target.closeTarget', { targetId: t.targetId })
+
   // 编辑态不应被链接点击抢走：需求只在阅读态跳转，编辑态点击应只放光标
   await page.eval(`localStorage.setItem('kb.read.mode', '0')`)
   await page.send('Page.reload', { ignoreCache: true })

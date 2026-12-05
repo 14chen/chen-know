@@ -43,6 +43,9 @@ class BriefingRendererTest {
                         new BriefingRenderer.Item("标题", malicious, "摘要", null, null, null, null)))));
         assertFalse(markdown.contains("[click]("), markdown);
         assertTrue(markdown.contains("链接：https://evil.com/"), markdown);
+        String linkLine = markdown.lines().filter((line) -> line.startsWith("链接：")).findFirst().orElse("");
+        assertFalse(linkLine.contains("["), linkLine);
+        assertFalse(linkLine.contains("("), linkLine);
     }
 
     @Test
