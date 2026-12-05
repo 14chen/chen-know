@@ -135,8 +135,7 @@ export default function WeeklyView({ ctx }: ViewProps) {
     setError('')
     try {
       const [weeks, runData] = await Promise.all([
-        request<Array<{ isoWeek: string; projects: number }>>('/api/weekly/weeks', { signal: controller.signal })
-          .catch(() => [] as Array<{ isoWeek: string; projects: number }>),
+        request<Array<{ isoWeek: string; projects: number }>>('/api/weekly/weeks', { signal: controller.signal }),
         request<{ items: WeeklyRunRow[] }>('/api/weekly/runs?limit=10', { signal: controller.signal }).catch(() => ({
           items: [] as WeeklyRunRow[],
         })),
