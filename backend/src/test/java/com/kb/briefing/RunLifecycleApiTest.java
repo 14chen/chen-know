@@ -61,6 +61,8 @@ class RunLifecycleApiTest {
     private MockMvc mockMvc;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private com.kb.run.RunProgressRepository progress;
 
     private MockHttpSession session;
     private long spaceId;
@@ -78,6 +80,29 @@ class RunLifecycleApiTest {
         spaceId = jdbc.queryForObject("SELECT id FROM spaces WHERE owner_id = ?", Long.class, uid);
         jdbc.update("DELETE FROM run_progress WHERE space_id = ?", spaceId);
         jdbc.update("DELETE FROM briefing_runs WHERE space_id = ?", spaceId);
+    }
+
+    @Test
+    @DisplayName("进度终态归一：success/partial 写为 done，failed/cancelled 原样")
+    void finishNormalizesTerminalStatus() {
+        long runId = 990001L;
+        jdbc.update("INSERT INTO run_progress (space_id, module, run_id, status, stage, done, total,"
+                        + " cancelled, updated_at) VALUES (?, ?, ?, 'running', 'fetching', 0, 0, 0, ?)",
+                spaceId, "briefing", runId, Times.now());
+
+        progress.finish(spaceId, "briefing", runId, "success");
+        assertEquals("done", statusOf(runId), "success 必须归一为前端可判定的终态");
+        progress.finish(spaceId, "briefing", runId, "partial");
+        assertEquals("done", statusOf(runId), "partial 同样算完成");
+        progress.finish(spaceId, "briefing", runId, "failed");
+        assertEquals("failed", statusOf(runId));
+        progress.finish(spaceId, "briefing", runId, "cancelled");
+        assertEquals("cancelled", statusOf(runId));
+    }
+
+    private String statusOf(long runId) {
+        return jdbc.queryForObject("SELECT status FROM run_progress WHERE space_id = ? AND module = ? AND run_id = ?",
+                String.class, spaceId, "briefing", runId);
     }
 
     @Test

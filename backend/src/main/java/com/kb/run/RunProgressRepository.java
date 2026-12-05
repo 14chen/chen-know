@@ -33,9 +33,12 @@ public class RunProgressRepository {
     }
 
     public void finish(long spaceId, String module, long runId, String status) {
+        // 业务状态 success/partial 对前端轮询不是终态；进度表统一写成 done，
+        // run 明细表仍保留原业务状态，UI 展示语义不变。
+        String terminal = "success".equals(status) || "partial".equals(status) ? "done" : status;
         jdbc.update("UPDATE run_progress SET status = ?, stage = ?, updated_at = ?"
                         + " WHERE space_id = ? AND module = ? AND run_id = ?",
-                status, "done".equals(status) ? "done" : status, Times.now(), spaceId, module, runId);
+                terminal, terminal, Times.now(), spaceId, module, runId);
     }
 
     public void cancel(long spaceId, String module, long runId) {
