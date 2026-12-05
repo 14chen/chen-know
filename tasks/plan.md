@@ -1,24 +1,41 @@
-# P1 实施计划 — 内容质量跃迁
+# Implementation Plan: 简报 / 周报模块优化 V1
 
-规格：`spec/SPEC-quality-gate.md`（已确认）；能力地图：`spec/capability-map.md`（已确认）。
+Source specs: `spec/SPEC-run-lifecycle.md`, `spec/SPEC-briefing.md`, `spec/SPEC-weekly.md`；能力地图：`spec/capability-map.md`（均已确认）。
 
-## 当前模块：`quality-gate`
+## Overview
 
-| 切片 | 内容 | 依赖 | 验证点 |
-|---|---|---|---|
-| 1 | `QualityInput` / `QualityRule` / 五条规则 + 纯单测 | — | 规则单测红灯→绿灯；阈值 70 生效 |
-| 2 | `QualityGate` 编排 + `QualityProperties`（可配模板句/阈值） | 1 | 评分聚合测试、配置绑定测试 |
-| 3 | `content_quality` 表 + Repository + 只读报告 API | 2 | 迁移幂等、空间隔离、报告聚合集成测试 |
-| 4 | 接入简报生成：渲染前评分，低分降级保留不丢弃 | 1–3 | `BriefingApiTest` 回归、新增降级断言 |
-| 5 | `docs/QUALITY.md` + 全量回归 + 真实运行报告 | 1–4 | 385+ 测试全绿、报告接口返回真实数据 |
+按依赖顺序先修共享运行生命周期（成功 run 假超时），再分别优化简报与周报模块。每步 RED→GREEN→验证→原子提交；不改 note 正文、不改 schema、不新增依赖、不回填历史数据。
 
-## 风险与对策
+## Architecture Decisions
 
-- **误伤中文/正常摘要**：规则只硬拒绝明确坏模式（null、实测套话、截断+短、LaTeX）；重复只降级不拒绝；阈值 70 可配。
-- **改坏现有简报流程**：切片 4 保持 `BriefingRenderer` 输入结构不变，只在写入前附加质量标记；回归测试覆盖。
-- **报告扫描开销**：只扫 `briefing_cache`（每 URL 一行），默认 limit 50，不扫正文大字段。
-- **多用户串数据**：`content_quality` 主键含 `space_id`，所有查询强制带空间条件。
+- 终态归一只发生在 `run_progress` 写入层：`success`/`partial` → `done`；`briefing_runs` / `weekly_runs` 的业务状态保持原值，UI 展示语义不变。
+- 前端轮询收敛到 `frontend/src/api/run.ts` 的 `pollRunProgress`，视图只处理结果；保留 `cancelled` 标志与 AbortSignal 语义。
+- 周报卡片消费已有 `/api/weekly/week/{isoWeek}` 的 `projects`，不新增 API 路径。
 
-## 后续模块（本轮不做）
+## Task List
 
-`ai-analysis` → `briefing-experience` → `weekly-experience`，各自单独写 spec 后再实现。
+### Phase 1: run-lifecycle（基础）
+- [ ] Task 1: 后端进度终态归一 + 成功路径集成测试
+- [ ] Task 2: 前端共享轮询函数 + 两个视图接入
+
+### Checkpoint: Foundation
+- [ ] 后端全量测试通过；前端 tsc/lint/build 通过；成功 run 不再空转
+
+### Phase 2: 模块优化
+- [ ] Task 3: briefing 列表/计数过滤构造器单一化 + 回归测试
+- [ ] Task 4: weekly 卡片改消费体验 API，移除逐篇详情请求与正文解析
+
+### Checkpoint: Complete
+- [ ] 全量测试与门禁通过；CDP 验收通过；最后统一代码审查
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| 进度终态归一影响既有「done」判断 | Med | 只在写入层归一，补成功路径测试；失败/取消路径保持 |
+| 周报卡片字段与旧解析不一致 | Med | `ProjectWeek` 字段直接映射，缺值显示「—」，CDP 对照抽屉/Top3 |
+| 轮询改动引入无限循环 | High | 共享函数固定最大尝试次数与退避，abort 时立即退出 |
+
+## Open Questions
+
+- 无。
