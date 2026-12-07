@@ -139,7 +139,8 @@ public final class BriefingRenderer {
 
     /** 五段式：标题行 → 元信息 → 摘要 → 原题 → 链接 →（配图）。 */
     private static void appendItem(StringBuilder out, Block block, Item item, int number) {
-        out.append("\n#### ").append(number).append(". ").append(safe(item.title())).append('\n');
+        out.append("\n#### ").append(number).append(". ")
+                .append(safe(com.kb.common.ProseHumanizer.humanize(item.title()))).append('\n');
 
         String meta = metaLine(block, item);
         if (meta != null) {
@@ -148,11 +149,13 @@ public final class BriefingRenderer {
 
         String summary = item.summary() == null ? "" : item.summary().trim();
         if (!summary.isEmpty()) {
-            out.append('\n').append(safe(BriefingText.truncate(summary, SUMMARY_LIMIT))).append('\n');
+            out.append('\n').append(safe(com.kb.common.ProseHumanizer.humanize(
+                    BriefingText.truncate(summary, SUMMARY_LIMIT)))).append('\n');
         }
 
         if (item.originalTitle() != null && !item.originalTitle().isBlank()) {
-            out.append("\n原题：").append(safe(item.originalTitle())).append('\n');
+            out.append("\n原题：").append(safe(com.kb.common.ProseHumanizer.humanize(item.originalTitle())))
+                    .append('\n');
         }
         if (item.url() != null && !item.url().isBlank()) {
             // 外部 URL 一律视为不可信：剥掉尖括号/控制字符，并把 Markdown 结构符转义，

@@ -49,6 +49,20 @@ class BriefingRendererTest {
     }
 
     @Test
+    @DisplayName("正文措辞去掉 AI 痕迹，但事实锚点保留")
+    void humanizesAiTells() {
+        String markdown = BriefingRenderer.render(doc(List.of(
+                block("OpenAI", BriefingSources.CAT_LEAD, "openai",
+                        new BriefingRenderer.Item("这一发布标志着重要进展，用 Maven 构建，1,234 stars",
+                                "https://openai.com/index/x", "赋能开发者，打造无缝体验", null, null, null, null)))));
+        assertFalse(markdown.contains("标志着"), markdown);
+        assertFalse(markdown.contains("赋能"), markdown);
+        assertFalse(markdown.contains("无缝"), markdown);
+        assertTrue(markdown.contains("Maven"), markdown);
+        assertTrue(markdown.contains("1,234"), markdown);
+    }
+
+    @Test
     @DisplayName("五段式：标题行 / 元信息 / 一句话摘要 / 原题 / 链接 / 配图（配图在链接之后）")
     void rendersFivePartItem() {
         String markdown = BriefingRenderer.render(doc(List.of(

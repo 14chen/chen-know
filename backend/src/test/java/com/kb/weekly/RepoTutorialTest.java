@@ -43,6 +43,17 @@ class RepoTutorialTest {
     }
 
     @Test
+    @DisplayName("译文里的 AI 痕迹改成大白话，命令与数字保持")
+    void humanizesDescription() {
+        String markdown = RepoTutorial.render(repo("JavaScript"),
+                "赋能开发者，打造无缝体验，用 npm 安装，1,234 stars",
+                "https://raw.githubusercontent.com/acme/demo-tool/HEAD/README.md", readme(), 160);
+        assertFalse(markdown.contains("赋能"), markdown);
+        assertFalse(markdown.contains("无缝"), markdown);
+        assertTrue(markdown.contains("npm install -g demo-tool"), markdown);
+    }
+
+    @Test
     @DisplayName("完整 README：六段结构齐全，命令原样摘自 README 并标注来源")
     void rendersFullTutorial() {
         String markdown = RepoTutorial.render(repo("JavaScript"), "一个把 Markdown 转成幻灯片的命令行工具。",

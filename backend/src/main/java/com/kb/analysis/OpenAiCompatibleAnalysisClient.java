@@ -26,6 +26,8 @@ public class OpenAiCompatibleAnalysisClient implements AnalysisClient {
             只输出一个 JSON 对象，不要 Markdown 代码块、不要解释：
             {"oneLiner":"一句话","keyPoints":["点1","点2","点3"],"whyItMatters":"为什么值得读",
              "audience":"适合谁","risks":["注意点"],"confidence":0.8,"tags":["标签"]}
+            写这些字段时说人话：短句、具体、只用 <content> 里有的事实和数字；不要"标志着/彰显/赋能/打造/无缝"这类空话，
+            不要"不仅…而是…"，不要凑三段式，不要替读者下结论。拿不准就写"可能"，不要编造来源、引语或数字。
             """;
 
     private final AnalysisProperties properties;

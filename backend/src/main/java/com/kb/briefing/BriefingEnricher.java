@@ -295,8 +295,12 @@ public class BriefingEnricher {
                 continue;
             }
             translated.incrementAndGet();
+            // 机翻腔治理：译文按中文表达习惯改写，但原文的数字/URL/专名/否定必须存活
+            // 译文中的英文专名本来就会被翻译，不能用英文原文做锚点；只在译文自身内保真
+            String humanTitle = titleZh == null ? null : com.kb.common.ProseHumanizer.humanize(titleZh);
+            String humanSummary = summaryZh == null ? null : com.kb.common.ProseHumanizer.humanize(summaryZh);
             Enrichment base = results.getOrDefault(task.target().url(), Enrichment.EMPTY);
-            results.put(task.target().url(), base.withTranslations(titleZh, summaryZh, false));
+            results.put(task.target().url(), base.withTranslations(humanTitle, humanSummary, false));
         }
     }
 

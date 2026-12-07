@@ -370,7 +370,8 @@ public final class RepoTutorial {
         if (candidate == null || candidate.isBlank()) {
             return "README 没有给出简介，看仓库首页 About 那一句。";
         }
-        return BriefingText.truncate(BriefingText.collapse(candidate), 120);
+        return BriefingText.truncate(com.kb.common.ProseHumanizer.humanize(
+                BriefingText.collapse(candidate)), 120);
     }
 
     private static String analogy(String language) {
