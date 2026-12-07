@@ -1,6 +1,6 @@
 # Spec: 简报 / 周报内容「保真 + 人味 + 易懂」优化 — V1
 
-Status: approved (2026-12-07) — 用户已确认 B 节三个问题；开始实施
+Status: implemented (2026-12-08) — FidelityGuard / ProseHumanizer / 生成链路 / 视图三层都已落地并验证
 
 ## 0. GitHub 检索结论（先搜后方案）
 
@@ -109,11 +109,11 @@ public static String humanize(String text, String original) {
 
 ## 10. Success Criteria
 
-- [ ] `FidelityGuard` 保真测试通过；数字/URL/否定/因果丢失时回退原文。
-- [ ] `ProseHumanizer` 样例库覆盖 ≥ 6 类 AI 痕迹，全部 RED→GREEN 通过。
-- [ ] 周报教程散文与推荐理由通过人味样例；AI provider 提示词含保真+风格约束。
-- [ ] 前端 essence 优先展示、深度可展开；CDP 验收通过。
-- [ ] 全量后端测试与前端门禁通过。
+- [x] `FidelityGuard` 保真测试通过；数字/URL/否定/因果丢失时回退原文。
+- [x] `ProseHumanizer` 样例库覆盖 ≥ 6 类 AI 痕迹，全部 RED→GREEN 通过。
+- [x] 周报教程散文与推荐理由通过人味样例；AI provider 提示词含保真+风格约束。
+- [x] 前端 essence 优先展示、深度可展开；CDP 验收通过。
+- [x] 全量后端测试与前端门禁通过。
 
 ## 11. 已确认决策（2026-12-07）
 
