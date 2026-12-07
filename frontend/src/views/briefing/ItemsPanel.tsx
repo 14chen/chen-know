@@ -38,6 +38,9 @@ function ItemCard({ item, onOpen, feedback, onFeedback }: {
   feedback?: string
   onFeedback: (value: string) => void
 }) {
+  // AI 未启用时 whyItMatters/keyPoints 为空：用原文摘要兜底，先给一句话，再给可展开细节
+  const essence = item.whyItMatters?.trim() ? item.whyItMatters : item.summary
+  const points = item.keyPoints.length > 0 ? item.keyPoints : (item.summary ? [item.summary] : [])
   return (
     <li className="vw-brief__pick-card">
       {/* 链接必须是 button 的兄弟节点：a 嵌在 button 里是非法 HTML，点击行为不可靠 */}
@@ -57,11 +60,14 @@ function ItemCard({ item, onOpen, feedback, onFeedback }: {
             <span className="vw-brief__faint">{item.source}</span>
           </span>
           <strong className="vw-brief__pick-title">{item.title}</strong>
-          {item.whyItMatters ? <span className="vw-brief__pick-why">{linkify(item.whyItMatters, 'card-why')}</span> : null}
-          {item.keyPoints.length > 0 ? (
-            <span className="vw-brief__pick-points">{linkifyList(item.keyPoints.slice(0, 3), 'card-point')}</span>
-          ) : null}
+          {essence ? <span className="vw-brief__pick-why">{linkify(essence, 'card-why')}</span> : null}
         </button>
+        {points.length > 0 ? (
+          <details className="vw-brief__pick-details">
+            <summary className="vw-brief__pick-details-summary">展开要点（{points.length}）</summary>
+            <span className="vw-brief__pick-points">{linkifyList(points.slice(0, 3), 'card-point')}</span>
+          </details>
+        ) : null}
         <a
           className="vw-brief__pick-link"
           href={item.url}

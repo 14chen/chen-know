@@ -1486,6 +1486,11 @@
 .vw-brief__pick-why { font-size: var(--fs-xs); color: var(--text-secondary); overflow-wrap: anywhere; }
 .vw-brief__pick-points { font-size: var(--fs-xs); color: var(--text-muted); overflow-wrap: anywhere; }
 .vw-brief__pick-points > span + span::before { content: ' · '; }
+/* 一句话先行：要点默认折叠，想深究再展开 */
+.vw-brief__pick-details { margin-top: var(--sp-1); font-size: var(--fs-xs); }
+.vw-brief__pick-details-summary { color: var(--accent); cursor: pointer; list-style: none; }
+.vw-brief__pick-details-summary::-webkit-details-marker { display: none; }
+.vw-brief__pick-details[open] .vw-brief__pick-points { margin-top: var(--sp-1); }
 .vw-brief__pick-link {
   font-size: var(--fs-xs);
   color: var(--accent);

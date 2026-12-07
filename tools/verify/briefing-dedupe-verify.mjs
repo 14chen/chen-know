@@ -42,6 +42,8 @@ try {
   check('提供显示重复的按钮且 aria-pressed=false', facts.toggle && facts.pressed === 'false', JSON.stringify(facts))
 
   if (facts.toggle) {
+    await page.eval(`document.querySelector('.vw-brief__dup-toggle')?.scrollIntoView({ block: 'center' })`)
+    await sleep(250)
     const rect = await page.rectOf('.vw-brief__dup-toggle')
     await page.clickRect(rect)
     await sleep(700)

@@ -67,6 +67,7 @@ interface ProjectWeek {
   language: string | null
   rank: number
   theme: string
+  url: string
 }
 
 interface WeekDetail {
@@ -105,6 +106,7 @@ interface WeeklyCard {
   language: string | null
   theme: string
   rank: number
+  url: string | null
 }
 
 /* ---------------------------------------------------------------- 视图 */
@@ -164,6 +166,7 @@ export default function WeeklyView({ ctx }: ViewProps) {
         language: project.language,
         theme: project.theme,
         rank: project.rank,
+        url: project.url || null,
       })))
       setStatus('ready')
     } catch (err) {
@@ -478,31 +481,36 @@ function RepoGroup({ title, items, ctx }: { title: string; items: WeeklyCard[]; 
         {title} <span className="vw-weekly__faint">{items.length}</span>
       </h3>
       <ul className="vw-weekly__cards">
-        {items.map((card) => (
-          <li key={card.source + card.repo}>
-            <button
-              type="button"
-              className="vw-weekly__card"
-              onClick={() => { if (card.noteId !== null) ctx.openNote(card.noteId) }}
-              disabled={card.noteId === null}
-              title={card.title}
-            >
-              <span className="vw-weekly__card-title">{card.title}</span>
-              <span className="vw-weekly__card-value">
-                {card.theme ? `${card.theme} · ` : ''}榜第 {card.rank} 名
-              </span>
-              {card.weeklyStars !== null || card.totalStars !== null || card.language ? (
-                <span className="vw-weekly__chips">
-                  {card.weeklyStars !== null ? (
-                    <span className="vw-weekly__chip is-star">本周 +{card.weeklyStars}</span>
-                  ) : null}
-                  {card.totalStars !== null ? <span className="vw-weekly__chip">总星 {card.totalStars}</span> : null}
-                  {card.language ? <span className="vw-weekly__chip">{card.language}</span> : null}
-                </span>
+        {items.map((card) => {
+          const board = card.source === 'github' ? 'GitHub 周榜' : card.source === 'gitee' ? 'Gitee 榜' : '榜单';
+          const essence = card.weeklyStars !== null
+            ? `本周新增 ${card.weeklyStars} 颗星，${board}第 ${card.rank} 名`
+            : `首次进榜，${board}第 ${card.rank} 名`;
+          return (
+            <li key={card.source + card.repo} className="vw-weekly__cardrow">
+              <button
+                type="button"
+                className="vw-weekly__card"
+                onClick={() => { if (card.noteId !== null) ctx.openNote(card.noteId) }}
+                disabled={card.noteId === null}
+                title={card.title}
+              >
+                <span className="vw-weekly__card-title">{card.title}</span>
+                <span className="vw-weekly__card-value">{essence}</span>
+                {card.totalStars !== null || card.language ? (
+                  <span className="vw-weekly__chips">
+                    {card.totalStars !== null ? <span className="vw-weekly__chip">总星 {card.totalStars}</span> : null}
+                    {card.language ? <span className="vw-weekly__chip">{card.language}</span> : null}
+                  </span>
+                ) : null}
+              </button>
+              {card.url ? (
+                <a className="vw-weekly__card-source" href={card.url} target="_blank"
+                  rel="noopener noreferrer" title={`查看原文：${card.url}`}>看仓库</a>
               ) : null}
-            </button>
-          </li>
-        ))}
+            </li>
+          )
+        })}
       </ul>
     </div>
   )

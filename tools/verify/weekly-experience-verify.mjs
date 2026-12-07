@@ -17,8 +17,13 @@ const browser = await Browser.launch({})
 try {
   const page = await browser.newPage(BASE)
   const requests = []
+  const armed = []
+  let armedOn = false
   page.cdp.on((msg) => {
-    if (msg.method === 'Network.requestWillBeSent') requests.push(msg.params.request.url)
+    if (msg.method === 'Network.requestWillBeSent') {
+      requests.push(msg.params.request.url)
+      if (armedOn) armed.push(msg.params.request.url)
+    }
   })
   await page.send('Network.enable')
   await page.waitFor('document.readyState === "complete"', { timeout: 20000 })
@@ -26,8 +31,9 @@ try {
     body: JSON.stringify({ username: ${JSON.stringify(USER)}, password: ${JSON.stringify(PASS)} }) }).then(r => r.status))()`)
   await page.send('Page.reload', { ignoreCache: true })
   await page.waitFor('document.readyState === "complete"', { timeout: 20000 })
-  requests.length = 0
   await page.eval('location.hash = "#/weekly"')
+  await sleep(1200)          // 先让默认路由的遗留请求发完，再开始计数
+  armedOn = true
   await sleep(2500)
 
   const facts = await page.eval(`(() => ({
@@ -36,7 +42,7 @@ try {
     week: document.querySelector('.vw-weekly__week')?.textContent.trim(),
     text: document.body.innerText.slice(0, 160)
   }))()`)
-  const noteDetails = requests.filter((url) => /\/api\/notes\/\d+(\?|$)/.test(url))
+  const noteDetails = armed.filter((url) => /\/api\/notes\/\d+(\?|$)/.test(url))
   const weekDetails = requests.filter((url) => /\/api\/weekly\/week\//.test(url))
   check('周报页已渲染', facts.sections >= 1, JSON.stringify(facts))
   check('项目卡片来自体验 API', weekDetails.length >= 1, JSON.stringify({ weekDetails, facts }))
