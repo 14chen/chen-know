@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 public final class ProseHumanizer {
 
     private static final Pattern INFLATION = Pattern.compile(
-            "，?(?:标志着|彰显(?:了)?|体现(?:了)?|反映(?:了)?|奠定了)[^。；\n]*");
+            "，?(?:标志着|彰显(?:了)?|体现(?:了)?|反映(?:了)?|奠定了)[^，。；\n]*");
     private static final Pattern CHATBOT = Pattern.compile(
             "(?:总之|综上所述|值得注意的是|需要指出的是|可以看出|总的来说)[，,、]\\s*");
 
