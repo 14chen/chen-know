@@ -1,41 +1,43 @@
-# Implementation Plan: 简报 / 周报模块优化 V1
+# Implementation Plan: 简报 / 周报内容保真与人味优化 V1
 
-Source specs: `spec/SPEC-run-lifecycle.md`, `spec/SPEC-briefing.md`, `spec/SPEC-weekly.md`；能力地图：`spec/capability-map.md`（均已确认）。
+Source spec: `spec/SPEC-content-fidelity-voice.md`（已批准 2026-12-07）。
 
 ## Overview
 
-按依赖顺序先修共享运行生命周期（成功 run 假超时），再分别优化简报与周报模块。每步 RED→GREEN→验证→原子提交；不改 note 正文、不改 schema、不新增依赖、不回填历史数据。
+先做保真底座，再做中文去 AI 味改写，接入简报/周报生成链路，最后做视图层 essence 与来源可追溯。全程保持 note 段落结构与标题冻结、措辞可改写；不启用 AI provider；不新增依赖。
 
 ## Architecture Decisions
 
-- 终态归一只发生在 `run_progress` 写入层：`success`/`partial` → `done`；`briefing_runs` / `weekly_runs` 的业务状态保持原值，UI 展示语义不变。
-- 前端轮询收敛到 `frontend/src/api/run.ts` 的 `pollRunProgress`，视图只处理结果；保留 `cancelled` 标志与 AbortSignal 语义。
-- 周报卡片消费已有 `/api/weekly/week/{isoWeek}` 的 `projects`，不新增 API 路径。
+- `FidelityGuard` 与 `ProseHumanizer` 都是 `com.kb.common` 下的无状态纯函数，无 Spring 依赖，便于单测；拿不准时**返回原文**。
+- 改写只发生在内容写入前（翻译后、渲染前），不改 schema；缓存命中内容不重复改写（幂等）。
+- AI 提示词只补风格约束，不改变 JSON 契约；provider=none 时规则路径独立生效。
 
 ## Task List
 
-### Phase 1: run-lifecycle（基础）
-- [ ] Task 1: 后端进度终态归一 + 成功路径集成测试
-- [ ] Task 2: 前端共享轮询函数 + 两个视图接入
-
+### Phase 1: 底座
+- [ ] Task 1: `FidelityGuard` 事实锚点保真 + RED→GREEN 单测
 ### Checkpoint: Foundation
-- [ ] 后端全量测试通过；前端 tsc/lint/build 通过；成功 run 不再空转
+- [ ] 保真单测全绿；数字/URL/否定丢失时回退原文
 
-### Phase 2: 模块优化
-- [ ] Task 3: briefing 列表/计数过滤构造器单一化 + 回归测试
-- [ ] Task 4: weekly 卡片改消费体验 API，移除逐篇详情请求与正文解析
+### Phase 2: 改写
+- [ ] Task 2: `ProseHumanizer` 中文 AI 痕迹规则 + 样例库单测
+- [ ] Task 3: 接入简报/周报生成链路 + AI 提示词风格约束
+### Checkpoint: Generation
+- [ ] 全量后端测试通过；真实生成文案不再含典型 AI 痕迹
 
+### Phase 3: 视图与补充
+- [ ] Task 4: essence 优先展示 + 来源可追溯入口 + CDP 验收
 ### Checkpoint: Complete
-- [ ] 全量测试与门禁通过；CDP 验收通过；最后统一代码审查
+- [ ] 全量测试 + 前端门禁 + CDP + 代码审查
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| 进度终态归一影响既有「done」判断 | Med | 只在写入层归一，补成功路径测试；失败/取消路径保持 |
-| 周报卡片字段与旧解析不一致 | Med | `ProjectWeek` 字段直接映射，缺值显示「—」，CDP 对照抽屉/Top3 |
-| 轮询改动引入无限循环 | High | 共享函数固定最大尝试次数与退避，abort 时立即退出 |
+| 规则误伤技术术语 | High | 事实锚点校验失败即回退原文；样例库覆盖技术文案 |
+| 改写破坏 note 格式冻结 | High | 只改段落内文本，不改标题/表格/换行结构 |
+| 缓存导致新旧文案混杂 | Med | 改写放在缓存读取之后、写回之前；hash 包含原文 |
 
 ## Open Questions
 
-- 无。
+- 无（用户已确认 3 项决策）。

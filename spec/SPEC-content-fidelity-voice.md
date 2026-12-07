@@ -1,6 +1,6 @@
 # Spec: 简报 / 周报内容「保真 + 人味 + 易懂」优化 — V1
 
-Status: proposed
+Status: approved (2026-12-07) — 用户已确认 B 节三个问题；开始实施
 
 ## 0. GitHub 检索结论（先搜后方案）
 
@@ -115,11 +115,11 @@ public static String humanize(String text, String original) {
 - [ ] 前端 essence 优先展示、深度可展开；CDP 验收通过。
 - [ ] 全量后端测试与前端门禁通过。
 
-## 11. Open Questions（需你确认）
+## 11. 已确认决策（2026-12-07）
 
-1. **note 正文格式冻结**：历史上约定「正文格式冻结、只在视图和新表增强」。本轮要求优化正文文案措辞。我的假设是：**段落结构与标题冻结，文案措辞允许改写**；若仍需字节级冻结，则只能把改写放在视图层/新表，不写回笔记正文。请确认。
-2. 是否允许把 GitHub 上某款 skill（推荐 `Growthr/no-ai-writing-slop` 或 `n-eriksson/humanize-writing`）作为本地 skill 安装到 `~/.config/opencode/skills/`？不装也能做，只是少了 agent 协同提示。
-3. 是否需要启用 `kb.ai.provider`（OpenAI/Ollama）配合风格提示词？默认 `none` 下也能做规则改写。
+1. **note 正文**：段落结构与标题冻结，**措辞允许改写并写回笔记正文**（用户确认当前假设）。
+2. 已把 `Growthr/no-ai-writing-slop` 安装到 `C:\Users\HP\.config\opencode\skills\no-ai-writing-slop`，并加载其「先锁事实、最小有效编辑、不发明事实」规则作为实现约束。未安装其他第三方 skill。
+3. **不启用 `kb.ai.provider`**：保持 `none`，V1 的规则改写必须在无 AI 路径下生效；仅补 AI 提示词文案（启用时为可选增强）。
 
 ## 12. Out of Scope (Deferred)
 

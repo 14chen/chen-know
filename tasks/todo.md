@@ -1,33 +1,32 @@
-# 任务清单：简报 / 周报模块优化 V1
+# 任务清单：内容保真与人味优化 V1
 
-对应 `tasks/plan.md`、规格 `spec/SPEC-*.md`。
+对应 `tasks/plan.md`、`spec/SPEC-content-fidelity-voice.md`。
 
-## Phase 1: run-lifecycle
+## Phase 1: 底座
 
-- [x] Task 1: 后端进度终态归一 + 成功路径集成测试
-  - Acceptance: `RunProgressRepository.finish()` 把 `success`/`partial` 归一为 `done`；`failed`/`cancelled` 保持；run 明细业务状态不变
-  - Verify: `cd backend; .\mvnw.cmd -q "-Dtest=RunLifecycleApiTest" test` 新增用例红灯→绿灯；全量 `.\mvnw.cmd -q test`
-  - Files: `RunProgressRepository.java`, `backend/src/test/java/com/kb/briefing/RunLifecycleApiTest.java`
+- [ ] Task 1: FidelityGuard 事实锚点保真
+  - Acceptance: 抽取原文 URL/数字/技术词/否定与限定词；改写后丢失则回退原文
+  - Verify: `cd backend; .\mvnw.cmd -q "-Dtest=FidelityGuardTest" test`
+  - Files: `backend/src/main/java/com/kb/common/FidelityGuard.java`, `backend/src/test/java/com/kb/common/FidelityGuardTest.java`
 
-- [x] Task 2: 前端共享轮询函数 + 简报/周报视图接入
-  - Acceptance: `api/run.ts` 导出 `pollRunProgress`；两视图不再各自手写 600 次循环；成功 run 正常进入结果区
-  - Verify: `cd frontend; npx tsc -b; npm run build; npm run lint`; CDP 验收
-  - Files: `frontend/src/api/run.ts`, `frontend/src/views/briefing/index.tsx`, `frontend/src/views/weekly/index.tsx`
+## Phase 2: 改写
 
-### Checkpoint: Foundation
-- [x] 全量后端测试通过，前端门禁通过，成功 run 不再假超时
+- [ ] Task 2: ProseHumanizer 中文 AI 痕迹规则
+  - Acceptance: ≥6 类痕迹（夸大、假分析尾巴、二元对比、三段式、AI 词表、套话）有样例；拿不准回退原文
+  - Verify: `.\mvnw.cmd -q "-Dtest=ProseHumanizerTest" test`
+  - Files: `ProseHumanizer.java`, `ProseHumanizerTest.java`
 
-## Phase 2: 模块优化
+- [ ] Task 3: 接入生成链路
+  - Acceptance: 简报译文/摘要、周报教程散文/推荐理由经过 humanize；AI 提示词含保真+风格约束；provider=none 生效
+  - Verify: `.\mvnw.cmd -q test` 全量；样例文案断言
+  - Files: `BriefingEnricher.java`, `RepoTutorial.java`, `WeeklyNoteContent.java`, `OpenAiCompatibleAnalysisClient.java`
 
-- [x] Task 3: briefing 列表/计数过滤构造器单一化
-  - Acceptance: `list()` 与 `count()` 共用同一过滤追加逻辑；筛选/分页行为不变
-  - Verify: `.\mvnw.cmd -q "-Dtest=BriefingApiTest,BriefingItemRepositoryTest" test`
-  - Files: `BriefingItemRepository.java`, `BriefingApiTest.java`
+## Phase 3: 视图与补充
 
-- [x] Task 4: weekly 卡片改消费体验 API
-  - Acceptance: 不再调用 `getNote` / `extractValueLine` / `extractRepoMeta`；卡片字段来自 `projects`；请求数不随项目数增长
-  - Verify: tsc/build/lint；`node tools\verify\weekly-drawer-verify.mjs <baseUrl>`
-  - Files: `frontend/src/views/weekly/index.tsx`, `frontend/src/styles/views-weekly.css`（如需）
+- [ ] Task 4: essence 优先 + 来源可追溯
+  - Acceptance: 卡片/Top3 先显示一句话，细节后置；抽屉可看原文/来源；CDP console 0
+  - Verify: `npx tsc -b; npm run build; npm run lint`; CDP 脚本
+  - Files: `frontend/src/views/briefing/ItemsPanel.tsx`, `frontend/src/views/weekly/WeeklyOverview.tsx`, `tools/verify/*`
 
 ### Checkpoint: Complete
-- [x] 全量测试 + 前端门禁 + CDP 验收；最终代码审查
+- [ ] 全量测试 + 前端门禁 + CDP + 代码审查
