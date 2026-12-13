@@ -1,6 +1,6 @@
 # Spec: 面向马斯克团队的「专业编辑整理稿」查阅体验 — V1
 
-Status: proposed
+Status: implemented (2026-12-13) — SourceHighlights / EditorialVoice / API 字段 / 三类视图均已落地并验证
 
 来源：已确认意图（2026-12-13，`interview-me`）。目标读者为马斯克团队，中文界面/正文，只读查阅，不引入真人协作。
 
@@ -98,10 +98,10 @@ public static EditorialNote compose(String summary, List<String> keyPoints,
 
 ## 9. Success Criteria
 
-- [ ] 三类视图均有按语与圈点，中文表达专业、无 AI 套话。
-- [ ] 按语中的数字/URL/专名与源字段一致；变异实验证明校验有效。
-- [ ] note 正文字节与段落结构未变；不新增表/依赖；provider 保持 none。
-- [ ] 后端全量测试、前端门禁、CDP 四断点验收通过。
+- [x] 三类视图均有按语与圈点，中文表达专业、无 AI 套话。
+- [x] 按语中的数字/URL/专名与源字段一致；变异实验证明校验有效。
+- [x] note 正文字节与段落结构未变；不新增表/依赖；provider 保持 none。
+- [x] 后端全量测试、前端门禁、CDP 四断点验收通过。
 
 ## 10. Out of Scope (Deferred)
 
