@@ -1,43 +1,48 @@
-# Implementation Plan: 简报 / 周报内容保真与人味优化 V1
+# Implementation Plan: 面向马斯克团队的专业编辑整理稿查阅体验 V1
 
-Source spec: `spec/SPEC-content-fidelity-voice.md`（已批准 2026-12-07）。
+Source spec: `spec/SPEC-musk-team-editorial-review.md`（已确认 2026-12-13）。
 
 ## Overview
 
-先做保真底座，再做中文去 AI 味改写，接入简报/周报生成链路，最后做视图层 essence 与来源可追溯。全程保持 note 段落结构与标题冻结、措辞可改写；不启用 AI provider；不新增依赖。
+在现有 `FidelityGuard` / `ProseHumanizer` 之上，新增「系统编辑按语 + 原文圈点」的纯函数基础层，再分别接入简报、周报、笔记的网页视图。所有按语只读展示、不写正文；不新增表、依赖、权限或 AI provider。
 
 ## Architecture Decisions
 
-- `FidelityGuard` 与 `ProseHumanizer` 都是 `com.kb.common` 下的无状态纯函数，无 Spring 依赖，便于单测；拿不准时**返回原文**。
-- 改写只发生在内容写入前（翻译后、渲染前），不改 schema；缓存命中内容不重复改写（幂等）。
-- AI 提示词只补风格约束，不改变 JSON 契约；provider=none 时规则路径独立生效。
+- `EditorialVoice` / `SourceHighlights` 为 `com.kb.common` 无状态纯函数（先是数据，再是渲染），与 Spring 无关，单测可独立运行。
+- 按语结构化成 `EditorialNote(essence, citedFacts, sourceLinks, fromSource)`；字段缺失返回空，禁止编造。
+- 视图层用同一 `EditorialBrief` 组件渲染三类内容；`SourceMark` 只做圈点高亮与来源跳转，不改 CodeMirror 文档字节。
+- 复用已有 `details` 折叠模式与 `safeExternalUrl`，不引入新 UI 依赖。
 
 ## Task List
 
-### Phase 1: 底座
-- [ ] Task 1: `FidelityGuard` 事实锚点保真 + RED→GREEN 单测
+### Phase 1: 基础层
+- [ ] Task 1: `SourceHighlights` + `EditorialVoice` 纯函数与 RED→GREEN 单测
+
 ### Checkpoint: Foundation
-- [ ] 保真单测全绿；数字/URL/否定丢失时回退原文
+- [ ] 保真单测全绿；无事实则按语留空
 
-### Phase 2: 改写
-- [ ] Task 2: `ProseHumanizer` 中文 AI 痕迹规则 + 样例库单测
-- [ ] Task 3: 接入简报/周报生成链路 + AI 提示词风格约束
+### Phase 2: 简报与周报
+- [ ] Task 2: 简报卡片/抽屉接入按语与圈点
+- [ ] Task 3: 周报 Top3/卡片/抽屉接入按语与圈点
+
 ### Checkpoint: Generation
-- [ ] 全量后端测试通过；真实生成文案不再含典型 AI 痕迹
+- [ ] 前端 tsc/build/lint 通过；CDP 检查按语与来源链接
 
-### Phase 3: 视图与补充
-- [ ] Task 4: essence 优先展示 + 来源可追溯入口 + CDP 验收
+### Phase 3: 笔记与收尾
+- [ ] Task 4: 笔记阅读态按语条 + 正文轻量圈点（不改文档字节）
+- [ ] Task 5: 统一 EditorialBrief/SourceMark 组件 + 四断点响应式 + CDP 验收
+
 ### Checkpoint: Complete
-- [ ] 全量测试 + 前端门禁 + CDP + 代码审查
+- [ ] 全量测试、前端门禁、CDP 与代码审查通过
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| 规则误伤技术术语 | High | 事实锚点校验失败即回退原文；样例库覆盖技术文案 |
-| 改写破坏 note 格式冻结 | High | 只改段落内文本，不改标题/表格/换行结构 |
-| 缓存导致新旧文案混杂 | Med | 改写放在缓存读取之后、写回之前；hash 包含原文 |
+| 按语编造事实 | High | 只用结构字段；过 `FidelityGuard`；缺失留空 |
+| 圈点误伤编辑态 | High | 只在阅读态 decoration；不改文档字节 |
+| 视图组件重复逻辑 | Med | 统一 `EditorialBrief`，三类视图只传数据 |
 
 ## Open Questions
 
-- 无（用户已确认 3 项决策）。
+- 无。

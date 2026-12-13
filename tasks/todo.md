@@ -1,32 +1,37 @@
-# 任务清单：内容保真与人味优化 V1
+# 任务清单：马斯克团队专业编辑整理稿 V1
 
-对应 `tasks/plan.md`、`spec/SPEC-content-fidelity-voice.md`。
+对应 `tasks/plan.md`、`spec/SPEC-musk-team-editorial-review.md`。
 
-## Phase 1: 底座
+## Phase 1: 基础层
 
-- [x] Task 1: FidelityGuard 事实锚点保真
-  - Acceptance: 抽取原文 URL/数字/技术词/否定与限定词；改写后丢失则回退原文
-  - Verify: `cd backend; .\mvnw.cmd -q "-Dtest=FidelityGuardTest" test`
-  - Files: `backend/src/main/java/com/kb/common/FidelityGuard.java`, `backend/src/test/java/com/kb/common/FidelityGuardTest.java`
+- [ ] Task 1: SourceHighlights + EditorialVoice
+  - Acceptance: 从结构字段抽数字/专名/URL/关键句；生成按语经 FidelityGuard；无事实留空
+  - Verify: `cd backend; .\mvnw.cmd -q "-Dtest=SourceHighlightsTest,EditorialVoiceTest" test`
+  - Files: `backend/src/main/java/com/kb/common/SourceHighlights.java`, `EditorialVoice.java`, 两个测试
 
-## Phase 2: 改写
+## Phase 2: 简报与周报
 
-- [x] Task 2: ProseHumanizer 中文 AI 痕迹规则
-  - Acceptance: ≥6 类痕迹（夸大、假分析尾巴、二元对比、三段式、AI 词表、套话）有样例；拿不准回退原文
-  - Verify: `.\mvnw.cmd -q "-Dtest=ProseHumanizerTest" test`
-  - Files: `ProseHumanizer.java`, `ProseHumanizerTest.java`
+- [ ] Task 2: 简报接入
+  - Acceptance: 卡片/抽屉展示按语+圈点+来源；要点仍折叠；无 console 错误
+  - Verify: `npx tsc -b; npm run build`; CDP 脚本
+  - Files: `frontend/src/views/briefing/ItemsPanel.tsx`, `frontend/src/components/EditorialBrief.tsx`, `SourceMark.tsx`, `views-admin.css`
 
-- [x] Task 3: 接入生成链路
-  - Acceptance: 简报译文/摘要、周报教程散文/推荐理由经过 humanize；AI 提示词含保真+风格约束；provider=none 生效
-  - Verify: `.\mvnw.cmd -q test` 全量；样例文案断言
-  - Files: `BriefingEnricher.java`, `RepoTutorial.java`, `WeeklyNoteContent.java`, `OpenAiCompatibleAnalysisClient.java`
+- [ ] Task 3: 周报接入
+  - Acceptance: Top3 解读按按语格式展示；卡片按语来自周增/榜位/主题；教程命令仍摘自 README
+  - Verify: tsc/build; CDP 脚本
+  - Files: `frontend/src/views/weekly/WeeklyOverview.tsx`, `frontend/src/views/weekly/index.tsx`, `views-weekly.css`
 
-## Phase 3: 视图与补充
+## Phase 3: 笔记与收尾
 
-- [x] Task 4: essence 优先 + 来源可追溯
-  - Acceptance: 卡片/Top3 先显示一句话，细节后置；抽屉可看原文/来源；CDP console 0
-  - Verify: `npx tsc -b; npm run build; npm run lint`; CDP 脚本
-  - Files: `frontend/src/views/briefing/ItemsPanel.tsx`, `frontend/src/views/weekly/WeeklyOverview.tsx`, `tools/verify/*`
+- [ ] Task 4: 笔记阅读态按语条 + 正文圈点
+  - Acceptance: 阅读态顶部按语来自 excerpt/反链/标签；正文圈点不改文档字节；编辑态无跳转让位
+  - Verify: tsc/build; CDP 脚本
+  - Files: `frontend/src/shell/AppShell.tsx` 或 `frontend/src/editor/livePreview.ts`, `views-core.css`
+
+- [ ] Task 5: 响应式与整体验收
+  - Acceptance: 320/375/768/1440 无溢出；键盘可达；全量后端测试与 CDP 通过
+  - Verify: `.\mvnw.cmd -q test`; `npm run lint`; CDP
+  - Files: `tools/verify/editorial-review-verify.mjs`, CSS
 
 ### Checkpoint: Complete
-- [x] 全量测试 + 前端门禁 + CDP + 代码审查
+- [ ] 全量测试 + 前端门禁 + CDP + 代码审查
