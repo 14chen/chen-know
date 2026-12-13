@@ -27,6 +27,7 @@ public class GitHubTrendingClient {
     private static final Logger log = LoggerFactory.getLogger(GitHubTrendingClient.class);
 
     static final String URL = "https://github.com/trending?since=weekly";
+    static final String DAILY_URL = "https://github.com/trending?since=daily";
     /** 单次尝试 30s，失败由 transport 自动重试（最多 3 次）。 */
     static final Duration TIMEOUT = Duration.ofSeconds(30);
     static final String ACCEPT_HTML = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
@@ -61,14 +62,25 @@ public class GitHubTrendingClient {
         this.transport = transport;
     }
 
-    /** 抓取并按「本周新增」降序返回（解析不到就抛，交给上层降级）。 */
+    /** 抓取周趋势并按「本周新增」降序返回。 */
     public List<WeeklyRepo> fetchTrending() {
-        String html = transport.get(URL, ACCEPT_HTML, TIMEOUT);
+        return fetch(URL);
+    }
+
+    /** 周趋势为空时的兜底：日趋势，至少保证本周有项目可看。 */
+    public List<WeeklyRepo> fetchTrendingDaily() {
+        return fetch(DAILY_URL);
+    }
+
+    private List<WeeklyRepo> fetch(String url) {
+        String html = transport.get(url, ACCEPT_HTML, TIMEOUT);
         List<WeeklyRepo> repos = parse(html);
         if (repos.isEmpty()) {
-            log.warn("GitHub 趋势页解析出 0 条（页面结构可能变了）");
+            String head = html == null ? "null" : html.substring(0, Math.min(240, html.length()));
+            log.warn("GitHub 趋势页解析出 0 条 url={}（length={}，开头={}）",
+                    url, html == null ? -1 : html.length(), head);
         }
-        // 按本周新增降序（null 排最后），再按仓库名保证稳定
+        // 按新增降序（null 排最后），再按仓库名保证稳定
         return repos.stream()
                 .sorted(Comparator
                         .comparingInt((WeeklyRepo repo) -> repo.weeklyStars() == null ? -1 : repo.weeklyStars())
@@ -113,7 +125,10 @@ public class GitHubTrendingClient {
                 }
             }
             String url = "https://github.com/" + repo;
-            if (!BriefingUrls.isPublicHttpUrl(url)) {
+            // URL 由本方法用受限字符的 owner/repo 拼成，主机固定为 github.com；
+            // 不再做 DNS/内网判定 —— 本机 TLS 加速器会把 github.com 解析到回环，
+            // 那会把整页趋势误判成 SSRF 而全部丢弃。
+            if (!BriefingUrls.isHttpUrl(url)) {
                 continue;
             }
             long totalStars = 0L;

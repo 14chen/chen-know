@@ -124,6 +124,7 @@ export default function WeeklyView({ ctx }: ViewProps) {
   const [banner, setBanner] = useState<Banner | null>(null)
   const [progress, setProgress] = useState<RunProgress | null>(null)
   const [activeRunId, setActiveRunId] = useState<number | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
   const abortRef = useRef<AbortController | null>(null)
   const runAliveRef = useRef(true)
   useEffect(() => {
@@ -152,7 +153,7 @@ export default function WeeklyView({ ctx }: ViewProps) {
       if (!latest) {
         setCards([])
         setStatus('ready')
-        return
+        return null
       }
       // 结构化体验 API：一次拿齐项目字段，不再逐篇取正文反解析
       const detail = await request<WeekDetail>(`/api/weekly/week/${encodeURIComponent(latest)}`, {
@@ -173,10 +174,12 @@ export default function WeeklyView({ ctx }: ViewProps) {
         editorial: project.editorial,
       })))
       setStatus('ready')
+      return latest
     } catch (err) {
-      if (controller.signal.aborted) return
+      if (controller.signal.aborted) return null
       setError(describeApiError(err))
       setStatus('error')
+      return null
     }
   }, [])
 
@@ -229,7 +232,11 @@ export default function WeeklyView({ ctx }: ViewProps) {
           setBanner({ kind: 'exists', skipped: 0 })
           ctx.toast.info('本周周报已存在')
         }
-        await load()
+        const latestWeek = await load()
+        if (latestWeek && ctx.params.week !== latestWeek) {
+          ctx.navigate('weekly', { week: latestWeek })
+        }
+        setRefreshKey((key) => key + 1)
       } catch (err) {
         if (err instanceof ApiError) {
           if (err.status === 409) {
@@ -310,7 +317,7 @@ export default function WeeklyView({ ctx }: ViewProps) {
       </header>
 
       <div className="vw-weekly__body">
-        <WeeklyOverview ctx={ctx} />
+        <WeeklyOverview ctx={ctx} refreshKey={refreshKey} />
 
         <div className="vw-weekly__banner" aria-live="polite">
           {banner?.kind === 'loading' ? (

@@ -24,6 +24,7 @@ public final class BriefingSources {
     public static final List<BriefingSource> ALL = List.of(
             new BriefingSource("openai", "OpenAI", "https://openai.com/news/rss.xml", "RSS", CAT_LEAD),
             new BriefingSource("deepmind", "Google DeepMind", "https://deepmind.google/blog/rss.xml", "RSS", CAT_LEAD),
+            new BriefingSource("googleai", "Google AI", "https://blog.google/technology/ai/rss/", "RSS", CAT_LEAD),
             new BriefingSource("anthropic", "Anthropic", "https://www.anthropic.com/news", "HTML", CAT_LEAD),
             new BriefingSource("techmeme", "Techmeme", "https://www.techmeme.com/feed.xml", "RSS", CAT_NEWS),
             new BriefingSource("hackernews", "Hacker News",

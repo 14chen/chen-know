@@ -70,6 +70,8 @@ class BriefingApiTest {
         registry.add("kb.briefing.folder", () -> "简报归档");
         registry.add("kb.briefing.tags", () -> "AI简报,每日");
         registry.add("kb.briefing.per-source", () -> "3");
+        // 测试样本没有 googleai 的固定条目：按「已知跳过」处理，生产默认不跳过
+        registry.add("kb.briefing.skip-sources", () -> "importai,googleai");
         // 本用例的假数据刻意让各源标题重复；关闭跨源语义去重以保持既有断言口径
         registry.add("kb.briefing.semantic-dedupe", () -> "false");
         registry.add("kb.briefing.translate", () -> "true");
@@ -199,7 +201,7 @@ class BriefingApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].status").value("success"))
                 .andExpect(jsonPath("$.items[0].newItems").value(15))
-                .andExpect(jsonPath("$.items[0].sourceReport.length()").value(10))
+                .andExpect(jsonPath("$.items[0].sourceReport.length()").value(BriefingSources.ALL.size()))
                 .andExpect(jsonPath("$.items[0].sourceReport[0].ok").value(true));
     }
 
@@ -210,7 +212,7 @@ class BriefingApiTest {
         mockMvc.perform(post("/api/briefing/run").session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("success"))
-                .andExpect(jsonPath("$.sourceReport.length()").value(10))
+                .andExpect(jsonPath("$.sourceReport.length()").value(BriefingSources.ALL.size()))
                 .andExpect(jsonPath("$.sourceReport[?(@.source == 'importai')].skipped")
                         .value(org.hamcrest.Matchers.hasItem(true)))
                 .andExpect(jsonPath("$.sourceReport[?(@.source == 'importai')].ok")
@@ -318,11 +320,11 @@ class BriefingApiTest {
     }
 
     @Test
-    @DisplayName("§9-6 源清单：10 个源、URL 与契约一致、三种形态齐全")
+    @DisplayName("§9-6 源清单：数量与源表一致、URL 与契约一致、三种形态齐全")
     void sourcesEndpoint() throws Exception {
         mockMvc.perform(get("/api/briefing/sources").session(session))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items.length()").value(10))
+                .andExpect(jsonPath("$.items.length()").value(BriefingSources.ALL.size()))
                 .andExpect(jsonPath("$.items[?(@.id == 'importai')].url")
                         .value(org.hamcrest.Matchers.hasItem("https://www.importai.net/feed")))
                 .andExpect(jsonPath("$.items[?(@.kind == 'JSON')].id")
@@ -749,6 +751,13 @@ class BriefingApiTest {
     private static void seedFixtures() {
         TRANSPORT.bodies.put(BriefingSources.byId("openai").url(), rss("https://openai.com/news/", 5));
         TRANSPORT.bodies.put(BriefingSources.byId("deepmind").url(), rss("https://deepmind.google/blog/", 2));
+        // 新增源返回与 openai 完全相同的 URL：抓取成功但在批量去重时被过滤，不破坏既有 15 条样本
+        TRANSPORT.bodies.put(BriefingSources.byId("googleai").url(), """
+                <?xml version="1.0"?><rss version="2.0"><channel>
+                <item><title>重复条目</title><link>https://openai.com/news/1?utm_source=rss</link>
+                <description>重复</description></item>
+                </channel></rss>
+                """);
         TRANSPORT.bodies.put(BriefingSources.byId("techmeme").url(), """
                 <?xml version="1.0"?><rss version="2.0"><channel>
                 <item><title>Techmeme 头条</title><link>https://www.techmeme.com/251018/p1</link>

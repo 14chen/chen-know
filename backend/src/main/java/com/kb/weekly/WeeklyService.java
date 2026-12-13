@@ -198,7 +198,12 @@ public class WeeklyService {
                 github = gitHubApi.withUpdatedAt(gitHubClient.fetchTrending().stream()
                         .limit(properties.getPerSource()).toList());
                 if (github.isEmpty()) {
-                    githubNote = "GitHub 趋势页解析出 0 条（页面结构可能变化）";
+                    // 周趋势偶发为空（页面结构/风控）：回退日趋势，保证本周仍有项目
+                    github = gitHubApi.withUpdatedAt(gitHubClient.fetchTrendingDaily().stream()
+                            .limit(properties.getPerSource()).toList());
+                    githubNote = github.isEmpty()
+                            ? "GitHub 周/日趋势都解析出 0 条（页面结构可能变化）"
+                            : "GitHub 周趋势为空，已回退到日趋势";
                 }
             } catch (RuntimeException e) {
                 githubNote = "GitHub 抓取失败：" + e.getMessage();

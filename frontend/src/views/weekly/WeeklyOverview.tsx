@@ -46,7 +46,11 @@ function Sparkline({ points }: { points: StarPoint[] }) {
   )
 }
 
-export default function WeeklyOverview({ ctx }: { ctx: ViewProps['ctx'] }) {
+export default function WeeklyOverview({ ctx, refreshKey = 0 }: {
+  ctx: ViewProps['ctx']
+  /** 生成完成后由父视图自增，强制重拉周列表，避免停留在旧周 */
+  refreshKey?: number
+}) {
   const [weeks, setWeeks] = useState<WeekRow[]>([])
   // 周次以 URL 为唯一真相：ctx.navigate 是异步落盘后跳转，本地 state 会被反向同步立刻回滚
   const isoWeek = ctx.params.week ?? ''
@@ -64,14 +68,18 @@ export default function WeeklyOverview({ ctx }: { ctx: ViewProps['ctx'] }) {
       .then((rows) => {
         if (!alive) return
         setWeeks(rows)
-        if (!ctx.params.week && rows.length) {
-          ctx.navigate('weekly', { week: rows[0].isoWeek })
+        const current = ctx.params.week
+        const newest = rows[0]?.isoWeek
+        // 生成完成后（refreshKey 变化）直接切到最新周；平时只在当前周失效时回退
+        const justGenerated = refreshKey > 0
+        if (newest && (justGenerated || !current || !rows.some((row) => row.isoWeek === current))) {
+          if (newest !== current) ctx.navigate('weekly', { week: newest })
         }
         setLoading(false)
       })
       .catch((err) => { if (alive) { setError(describeApiError(err)); setLoading(false) } })
     return () => { alive = false }
-  }, [])
+  }, [refreshKey])
 
   useEffect(() => {
     if (!isoWeek) return
