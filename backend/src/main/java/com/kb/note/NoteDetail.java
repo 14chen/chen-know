@@ -17,6 +17,13 @@ public record NoteDetail(long id, Long folderId, String title, String content, S
         int sortOrder, int version, List<TagRef> tags, long backlinkCount,
         String createdAt, String updatedAt, Digest digest) {
 
+    /** 阅读态顶部的编辑按语：用摘要/速览/标签整理，不写回正文。 */
+    @JsonProperty("editorial")
+    public com.kb.common.EditorialVoice.EditorialNote editorial() {
+        String why = digest == null || digest.text() == null ? "" : digest.text();
+        return com.kb.common.EditorialVoice.compose(excerpt, List.of(), why, List.of());
+    }
+
     /** 不带速览的构造（列表/新建等场景）。 */
     public NoteDetail(long id, Long folderId, String title, String content, String excerpt,
             boolean isFavorite, boolean isPinned, int sortOrder, int version, List<TagRef> tags,

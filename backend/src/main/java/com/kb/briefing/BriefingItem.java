@@ -1,5 +1,6 @@
 package com.kb.briefing;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
 /** 简报条目明细：给网页视图的 Top5 / 主题 / 详情抽屉使用，note 正文格式不受影响。 */
@@ -7,6 +8,12 @@ public record BriefingItem(long runId, String url, String title, String summary,
         int qualityScore, boolean accepted, int rank, List<String> keyPoints, String whyItMatters,
         List<String> relatedTitles, int engagement, int engagementLevel, int corroboration,
         List<String> sourceLinks, String topQuote) {
+
+    /** 网页视图只读的「编辑按语 + 原文圈点」，不落库、不改 note 正文。 */
+    @JsonProperty("editorial")
+    public com.kb.common.EditorialVoice.EditorialNote editorial() {
+        return com.kb.common.EditorialVoice.compose(summary, keyPoints, whyItMatters, sourceLinks);
+    }
 
     /** 兼容还没有互动量/聚簇的老调用。 */
     public BriefingItem(long runId, String url, String title, String summary, String source, String theme,

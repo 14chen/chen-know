@@ -58,6 +58,7 @@ class NoteApiIntegrationTest extends ApiTestSupport {
                 .andExpect(jsonPath("$.content").value("自动配置原理……"))
                 .andExpect(jsonPath("$.backlinkCount").value(0))
                 .andExpect(jsonPath("$.isPinned").value(false))
+                .andExpect(jsonPath("$.editorial.fromSource").value(true))
                 .andReturn();
         assertEquals(folder, ((Number) json(detail, "$.folderId")).longValue());
         assertEquals(1, jsonLong(detail, "$.version"));

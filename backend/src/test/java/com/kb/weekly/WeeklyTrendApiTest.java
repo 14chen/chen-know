@@ -92,7 +92,8 @@ class WeeklyTrendApiTest {
                 .andExpect(jsonPath("$.highlights.length()").value(3))
                 .andExpect(jsonPath("$.themes.工具").value(4))
                 .andExpect(jsonPath("$.highlights[0].aiGenerated").value(false))
-                .andExpect(jsonPath("$.highlights[0].whyItMatters").exists());
+                .andExpect(jsonPath("$.highlights[0].whyItMatters").exists())
+                .andExpect(jsonPath("$.projects[0].editorial.fromSource").value(true));
     }
 
     @Test

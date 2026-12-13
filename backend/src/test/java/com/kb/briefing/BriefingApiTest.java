@@ -455,7 +455,9 @@ class BriefingApiTest {
                 .andExpect(jsonPath("$.items.length()").value(15))
                 .andExpect(jsonPath("$.total").value(15))
                 .andExpect(jsonPath("$.items[0].qualityScore").exists())
-                .andExpect(jsonPath("$.items[0].theme").exists());
+                .andExpect(jsonPath("$.items[0].theme").exists())
+                .andExpect(jsonPath("$.items[0].editorial.fromSource").value(true))
+                .andExpect(jsonPath("$.items[0].editorial.essence").exists());
         mockMvc.perform(get("/api/briefing/items").param("runId", String.valueOf(runId))
                         .param("page", "2").param("size", "10").session(session))
                 .andExpect(status().isOk())

@@ -1,5 +1,6 @@
 package com.kb.weekly;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +20,17 @@ public class WeeklyExperienceRepository {
     public record ProjectWeek(String isoWeek, String source, String repo, String title, Long noteId, String url,
             Integer totalStars, Integer weeklyStars, String language, int rank, String theme,
             Integer openIssues, Integer forks) {
+
+        /** 周报卡片的编辑按语：只用已有字段拼出可核对的一句话，不写回笔记正文。 */
+        @JsonProperty("editorial")
+        public com.kb.common.EditorialVoice.EditorialNote editorial() {
+            String summary = (weeklyStars == null ? "" : "本周新增 " + weeklyStars + " 颗星，")
+                    + "周榜第 " + rank + " 名"
+                    + (language == null || language.isBlank() ? "" : "，" + language);
+            String why = openIssues == null ? "" : "开放 issue / PR " + openIssues + " 个";
+            return com.kb.common.EditorialVoice.compose(summary, List.of(), why,
+                    url == null ? List.of() : List.of(url));
+        }
     }
 
     public record WeekRow(String isoWeek, int projects) {
