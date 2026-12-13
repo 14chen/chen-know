@@ -7,6 +7,7 @@ import { describeApiError, request } from '@/api/client'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { EmptyState } from '@/components/EmptyState'
+import EditorialBrief, { type EditorialNote } from '@/components/EditorialBrief'
 import { externalLinkLabel, linkify } from '@/components/Linkify'
 import { Skeleton } from '@/components/Skeleton'
 import type { ViewProps } from '@/views/types'
@@ -16,6 +17,7 @@ interface Project {
   source: string; repo: string; title: string; noteId: number | null; url: string | null
   totalStars: number | null; weeklyStars: number | null; language: string | null
   rank: number; theme: string; openIssues: number | null; forks: number | null
+  editorial?: EditorialNote | null
 }
 interface Highlight { project: Project; keyPoints: string[]; whyItMatters: string | null; risks: string | null; aiGenerated: boolean }
 interface Detail { isoWeek: string; projects: Project[]; highlights: Highlight[]; themes: Record<string, number> }
@@ -225,6 +227,7 @@ export default function WeeklyOverview({ ctx }: { ctx: ViewProps['ctx'] }) {
               <Button size="sm" variant="ghost" onClick={() => setSelected(null)}>关闭</Button>
             </div>
             <p className="vw-weekly__faint">{selected.source} · 第 {selected.rank} 名 · {selected.theme}</p>
+            <EditorialBrief note={selected.editorial} tone="compact" />
             {selected.totalStars != null ? <p>总星 {selected.totalStars.toLocaleString()}</p> : null}
             {selected.openIssues != null ? <p>开放 issue / PR：{selected.openIssues.toLocaleString()}</p> : null}
             {selected.forks != null ? <p>fork：{selected.forks.toLocaleString()}</p> : null}

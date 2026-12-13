@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, describeApiError, request } from '@/api/client'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
+import EditorialBrief, { type EditorialNote } from '@/components/EditorialBrief'
 import { EmptyState } from '@/components/EmptyState'
 import { Skeleton } from '@/components/Skeleton'
 import type { ViewProps } from '@/views/types'
@@ -68,6 +69,7 @@ interface ProjectWeek {
   rank: number
   theme: string
   url: string
+  editorial?: EditorialNote | null
 }
 
 interface WeekDetail {
@@ -107,6 +109,7 @@ interface WeeklyCard {
   theme: string
   rank: number
   url: string | null
+  editorial?: EditorialNote | null
 }
 
 /* ---------------------------------------------------------------- 视图 */
@@ -167,6 +170,7 @@ export default function WeeklyView({ ctx }: ViewProps) {
         theme: project.theme,
         rank: project.rank,
         url: project.url || null,
+        editorial: project.editorial,
       })))
       setStatus('ready')
     } catch (err) {
@@ -504,6 +508,7 @@ function RepoGroup({ title, items, ctx }: { title: string; items: WeeklyCard[]; 
                   </span>
                 ) : null}
               </button>
+              <EditorialBrief note={card.editorial} tone="compact" />
               {card.url ? (
                 <a className="vw-weekly__card-source" href={card.url} target="_blank"
                   rel="noopener noreferrer" title={`查看原文：${card.url}`}>看仓库</a>

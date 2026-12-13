@@ -1,0 +1,56 @@
+/* 只读编辑按语：一句话重点 + 原文圈点 + 来源。颜色跟随项目 token。 */
+.kb-editorial {
+  margin: var(--sp-2) 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+}
+
+.kb-editorial--compact { padding: var(--sp-1) var(--sp-2); }
+
+.kb-editorial__label {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.kb-editorial__essence {
+  margin: 2px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.kb-editorial__mark {
+  background: transparent;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.kb-editorial__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+  margin: var(--sp-1) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+
+.kb-editorial__facts li::before { content: '· '; }
+
+.kb-editorial__sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+}
+
+.kb-editorial__sources a {
+  font-size: var(--fs-xs);
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

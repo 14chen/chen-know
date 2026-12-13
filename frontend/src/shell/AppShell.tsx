@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode, RefObject } from 'react'
 import { describeApiError, request } from '@/api/client'
 import { logout } from '@/api/auth'
 import { createNote, deleteNote, patchNote } from '@/api/notes'
+import EditorialBrief from '@/components/EditorialBrief'
 import type { MarkdownEditorHandle } from '@/editor/MarkdownEditor'
 import type { SelectedNoteMeta } from '@/shell/useNotes'
 import type { FolderNode, User } from '@/api/types'
@@ -1478,6 +1479,7 @@ export function AppShell({ user, theme, onSelectTheme, onLoggedOut }: AppShellPr
               }}
             />
             <DigestPanel noteId={selectedId} digest={notes.selectedDigest} />
+            <EditorialBrief note={notes.selectedEditorial} tone="compact" />
             <CodeBlockTools noteId={selectedId} content={notes.content} />
             <Suspense fallback={<div className="kb-editor-placeholder" aria-busy="true" />}>
               <MarkdownEditor

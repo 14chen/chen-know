@@ -7,6 +7,7 @@ import { describeApiError, request } from '@/api/client'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { EmptyState } from '@/components/EmptyState'
+import EditorialBrief, { type EditorialNote } from '@/components/EditorialBrief'
 import { externalLinkLabel, linkify, linkifyList } from '@/components/Linkify'
 import { Skeleton } from '@/components/Skeleton'
 import type { ViewProps } from '@/views/types'
@@ -28,6 +29,7 @@ export interface BriefingItemView {
   corroboration: number
   sourceLinks: string[]
   topQuote?: string | null
+  editorial?: EditorialNote | null
 }
 
 const THEMES = ['模型', '产品', '研究', '政策', '工具']
@@ -62,6 +64,7 @@ function ItemCard({ item, onOpen, feedback, onFeedback }: {
           <strong className="vw-brief__pick-title">{item.title}</strong>
           {essence ? <span className="vw-brief__pick-why">{linkify(essence, 'card-why')}</span> : null}
         </button>
+        <EditorialBrief note={item.editorial} tone="compact" />
         {points.length > 0 ? (
           <details className="vw-brief__pick-details">
             <summary className="vw-brief__pick-details-summary">展开要点（{points.length}）</summary>
@@ -322,6 +325,7 @@ export default function ItemsPanel({ ctx, runId }: { ctx: ViewProps['ctx']; runI
               <Button size="sm" variant="ghost" onClick={() => setSelected(null)}>关闭</Button>
             </div>
             <p className="vw-brief__faint">{selected.source} · {selected.theme} · 质量分 {selected.qualityScore}{selected.engagement > 0 ? ` · 热度 ${selected.engagement}` : ''}</p>
+            <EditorialBrief note={selected.editorial} />
             <p>{linkify(selected.summary, 'drawer-summary')}</p>
             {selected.keyPoints.length > 0 ? (
               <>

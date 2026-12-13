@@ -12,7 +12,10 @@ public record BriefingItem(long runId, String url, String title, String summary,
     /** 网页视图只读的「编辑按语 + 原文圈点」，不落库、不改 note 正文。 */
     @JsonProperty("editorial")
     public com.kb.common.EditorialVoice.EditorialNote editorial() {
-        return com.kb.common.EditorialVoice.compose(summary, keyPoints, whyItMatters, sourceLinks);
+        java.util.List<String> links = new java.util.ArrayList<>(
+                sourceLinks == null ? java.util.List.of() : sourceLinks);
+        if (url != null && !url.isBlank() && !links.contains(url)) links.add(url);
+        return com.kb.common.EditorialVoice.compose(summary, keyPoints, whyItMatters, links);
     }
 
     /** 兼容还没有互动量/聚簇的老调用。 */

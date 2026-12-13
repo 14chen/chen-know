@@ -69,6 +69,8 @@ export interface NotesController {
   selectedMeta: SelectedNoteMeta | null
   /** 当前笔记的「速览」（后端计算，正文 ≥800 字才有）——避免 DigestPanel 再拉一次详情 */
   selectedDigest: { text: string; sections: string[] } | null
+  /** 当前笔记的只读编辑按语（后端计算，不写正文） */
+  selectedEditorial: import('@/components/EditorialBrief').EditorialNote | null
   content: string
   noteLoading: boolean
   noteError: string | null
@@ -101,6 +103,8 @@ export function useNotes(): NotesController {
   const [selectedTitle, setSelectedTitle] = useState('')
   const [selectedMeta, setSelectedMeta] = useState<SelectedNoteMeta | null>(null)
   const [selectedDigest, setSelectedDigest] = useState<{ text: string; sections: string[] } | null>(null)
+  const [selectedEditorial, setSelectedEditorial] = useState<
+    import('@/components/EditorialBrief').EditorialNote | null>(null)
   const [content, setContent] = useState('')
   const [noteLoading, setNoteLoading] = useState(false)
   const [noteError, setNoteError] = useState<string | null>(null)
@@ -377,6 +381,7 @@ export function useNotes(): NotesController {
       setSavedAt(null)
       setSelectedMeta(null)
       setSelectedDigest(null)
+      setSelectedEditorial(null)
       setSelectedId(id)
 
       try {
@@ -391,6 +396,9 @@ export function useNotes(): NotesController {
         setSelectedTitle(note.title)
         setSelectedDigest(
           (note as { digest?: { text: string; sections: string[] } }).digest ?? null,
+        )
+        setSelectedEditorial(
+          (note as { editorial?: import('@/components/EditorialBrief').EditorialNote }).editorial ?? null,
         )
         setSelectedMeta({
           folderId: note.folderId,
@@ -543,6 +551,7 @@ export function useNotes(): NotesController {
     selectedTitle,
     selectedMeta,
     selectedDigest,
+    selectedEditorial,
     content,
     noteLoading,
     noteError,
