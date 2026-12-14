@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 public final class RepoTutorial {
 
     /** 标题：与周报正文的其它小节区分开。 */
-    public static final String HEADING = "## 傻瓜教程（自动生成）";
+    public static final String HEADING = "### 安装、跑通、踩坑（仅给打算自己部署的人）";
 
     private static final String[] INSTALL_KEYS = {"install", "installation", "getting started",
             "quick start", "quickstart", "setup", "set up", "安装", "快速开始", "快速上手"};

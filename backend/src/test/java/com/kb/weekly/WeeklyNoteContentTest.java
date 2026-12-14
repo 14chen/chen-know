@@ -61,7 +61,7 @@ class WeeklyNoteContentTest {
         assertTrue(markdown.contains("开源版免费"), markdown);
         assertTrue(markdown.contains("Vue 3，一个做网页界面的框架"), markdown);
         assertTrue(markdown.contains("DataV"), markdown);
-        assertTrue(markdown.contains("本节仅给打算自己部署的人"), markdown);
+        assertTrue(markdown.contains("仅给打算自己部署的人"), markdown);
         assertTrue(markdown.contains("<details>"), markdown);
     }
 

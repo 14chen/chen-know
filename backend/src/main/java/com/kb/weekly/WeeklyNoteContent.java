@@ -8,8 +8,6 @@ package com.kb.weekly;
  */
 public final class WeeklyNoteContent {
 
-    private static final String HANDS_ON_ONLY = "安装、跑通、踩坑——本节仅给打算自己部署的人。";
-
     private WeeklyNoteContent() {
     }
 
@@ -38,8 +36,7 @@ public final class WeeklyNoteContent {
             out.append("- ").append(alternative).append('\n');
         }
         out.append("\n<details>\n<summary>⑦ 想动手再看</summary>\n\n")
-                .append(HANDS_ON_ONLY).append('\n').append(t.handsOn())
-                .append("\n</details>\n\n");
+                .append(t.handsOn()).append("\n</details>\n\n");
         out.append("<details>\n<summary>⑧ 技术栈与仓库信息</summary>\n\n")
                 .append(t.tech()).append("\n</details>\n");
         return out.toString();
