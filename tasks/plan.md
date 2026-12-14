@@ -1,48 +1,45 @@
-# Implementation Plan: 面向马斯克团队的专业编辑整理稿查阅体验 V1
+# Implementation Plan: 开源周报内容模板 V2
 
-Source spec: `spec/SPEC-musk-team-editorial-review.md`（已确认 2026-12-13）。
+Source spec: `spec/SPEC-weekly-template-v2.md`（已确认 2026-12-14）。
 
 ## Overview
 
-在现有 `FidelityGuard` / `ProseHumanizer` 之上，新增「系统编辑按语 + 原文圈点」的纯函数基础层，再分别接入简报、周报、笔记的网页视图。所有按语只读展示、不写正文；不新增表、依赖、权限或 AI provider。
+把开源周报项目内容改为按普通人疑问排序的 8 节模板。先做字段抽取与术语词典纯函数，再改 note 正文渲染、教程降级，最后调整视图文案并验收。
 
 ## Architecture Decisions
 
-- `EditorialVoice` / `SourceHighlights` 为 `com.kb.common` 无状态纯函数（先是数据，再是渲染），与 Spring 无关，单测可独立运行。
-- 按语结构化成 `EditorialNote(essence, citedFacts, sourceLinks, fromSource)`；字段缺失返回空，禁止编造。
-- 视图层用同一 `EditorialBrief` 组件渲染三类内容；`SourceMark` 只做圈点高亮与来源跳转，不改 CodeMirror 文档字节。
-- 复用已有 `details` 折叠模式与 `safeExternalUrl`，不引入新 UI 依赖。
+- `WeeklyTemplateFields` 为无状态纯函数，输入 WeeklyRepo + 结构化文本，输出 8 节数据；拿不到写明确兜底句。
+- 术语词典放 classpath 资源，按「术语|大白话」逐行解析；未命中保留术语并加一句解释。
+- `RepoTutorial` 不再产出主叙事章节，只产出第 7 节折叠内容。
+- 视图层保留现有按语组件，仅把周报标签改为「一句话场景」。
 
 ## Task List
 
-### Phase 1: 基础层
-- [ ] Task 1: `SourceHighlights` + `EditorialVoice` 纯函数与 RED→GREEN 单测
+### Phase 1: 字段层
+- [ ] Task 1: `WeeklyTemplateFields` + 术语词典 + RED→GREEN 单测
+### Checkpoint: Fields
+- [ ] 演示链接/前置知识/术语解释三字段可测；兜底明确
 
-### Checkpoint: Foundation
-- [ ] 保真单测全绿；无事实则按语留空
+### Phase 2: 模板
+- [ ] Task 2: `WeeklyNoteContent` 改 8 节渲染（go-view fixture 验收）
+- [ ] Task 3: `RepoTutorial` 降级为第 7 节折叠内容
+### Checkpoint: Template
+- [ ] 8 节顺序与标题断言通过；旧主叙事章节不再出现
 
-### Phase 2: 简报与周报
-- [ ] Task 2: 简报卡片/抽屉接入按语与圈点
-- [ ] Task 3: 周报 Top3/卡片/抽屉接入按语与圈点
-
-### Checkpoint: Generation
-- [ ] 前端 tsc/build/lint 通过；CDP 检查按语与来源链接
-
-### Phase 3: 笔记与收尾
-- [ ] Task 4: 笔记阅读态按语条 + 正文轻量圈点（不改文档字节）
-- [ ] Task 5: 统一 EditorialBrief/SourceMark 组件 + 四断点响应式 + CDP 验收
-
+### Phase 3: 视图与验收
+- [ ] Task 4: 周报视图标签改「一句话场景」+ 折叠区展示
+- [ ] Task 5: 全量测试、CDP、代码审查
 ### Checkpoint: Complete
-- [ ] 全量测试、前端门禁、CDP 与代码审查通过
+- [ ] 全绿并审查通过
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| 按语编造事实 | High | 只用结构字段；过 `FidelityGuard`；缺失留空 |
-| 圈点误伤编辑态 | High | 只在阅读态 decoration；不改文档字节 |
-| 视图组件重复逻辑 | Med | 统一 `EditorialBrief`，三类视图只传数据 |
+| 生成句子编造场景 | High | 只用输入文本；无信息写兜底句；测试断言不编造 |
+| 术语解释不准确 | Med | 词典人工维护；未命中不硬编 |
+| 旧测试大面积失效 | Med | 先跑 focused test，逐条更新 |
 
 ## Open Questions
 
-- 无。
+- 无（用户已确认写进 note 正文，历史不回填）。
