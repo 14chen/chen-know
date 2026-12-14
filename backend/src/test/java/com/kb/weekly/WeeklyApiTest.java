@@ -282,10 +282,10 @@ class WeeklyApiTest {
                         java.util.stream.Stream.of(weekId), thisRun.stream()).toArray());
         for (Map<String, Object> note : notes) {
             String content = String.valueOf(note.get("content"));
-            assertTrue(content.contains("| 仓库地址 | https://"), "仓库地址在信息表里: " + content);
-            assertTrue(content.contains("| 本周榜位 | 第 "), content);
+            assertTrue(content.contains("https://"), "技术栈与仓库信息里应保留地址: " + content);
+            assertTrue(content.contains("本周第 "), content);
             if (String.valueOf(note.get("title")).startsWith("[GitHub]")) {
-                assertTrue(content.contains("| 最近更新 | 10-24 |"),
+                assertTrue(content.contains("10-24"),
                         "GitHub 仓库应通过 API 补上最近更新: " + content);
             }
             String title = String.valueOf(note.get("title"));

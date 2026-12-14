@@ -515,7 +515,7 @@ function RepoGroup({ title, items, ctx }: { title: string; items: WeeklyCard[]; 
                   </span>
                 ) : null}
               </button>
-              <EditorialBrief note={card.editorial} tone="compact" />
+              <EditorialBrief note={card.editorial} tone="compact" label="一句话场景" />
               {card.url ? (
                 <a className="vw-weekly__card-source" href={card.url} target="_blank"
                   rel="noopener noreferrer" title={`查看原文：${card.url}`}>看仓库</a>

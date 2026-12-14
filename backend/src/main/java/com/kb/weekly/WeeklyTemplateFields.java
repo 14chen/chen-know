@@ -40,6 +40,9 @@ public final class WeeklyTemplateFields {
         String scene = desc.isEmpty()
                 ? "README 未说明具体使用场景，建议先看仓库首页或 demo。"
                 : "普通使用者遇到「" + desc + "」这类问题时，可以用它省掉自己从零做的时间。";
+        if (repo.weeklyStars() == null && !scene.contains("首次收录")) {
+            scene += "（首次收录，周增基线建立中）";
+        }
         String demo = isHttp(demoUrl) ? demoUrl : extractDemo(text);
         String saved = desc.isEmpty()
                 ? "README 未说明它替代了什么，建议对比你自己现在的做法。"
@@ -55,7 +58,9 @@ public final class WeeklyTemplateFields {
                         : tutorial.strip());
         String tech = explain((repo.language() == null || repo.language().isBlank()
                 ? "未标注语言" : repo.language())
-                + " · " + repo.stars() + " 星 · " + repo.url());
+                + " · " + repo.stars() + " 星 · " + repo.url()
+                + (repo.updatedAt() == null || repo.updatedAt().isBlank()
+                        ? "" : " · 最近更新 " + repo.updatedAt()));
         return new WeeklyTemplate(scene, demo, saved, setup, notFor, alternatives, handsOn, tech);
     }
 
