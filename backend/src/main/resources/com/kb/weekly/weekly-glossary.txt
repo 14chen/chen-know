@@ -1,0 +1,17 @@
+Vue|Vue 3，一个做网页界面的框架
+Vue3|Vue 3，一个做网页界面的框架
+TypeScript|带类型检查的 JavaScript，能少写 bug
+TypeScript4|带类型检查的 JavaScript，能少写 bug
+Vite|把前端项目启动和打包的工具
+Vite2|把前端项目启动和打包的工具
+NaiveUI|一套现成的网页界面组件
+ECharts5|画各种统计图表的工具库
+Node|跑 JavaScript 的运行环境
+npm|给项目装依赖的命令
+pnpm|给项目装依赖的命令
+API|程序之间互相传数据的接口
+CLI|在命令行里敲命令用的工具
+Docker|把程序和运行环境打包成容器的工具
+低代码|少写代码、靠拖拽拼功能的做法
+SaaS|别人帮你托管好的在线服务
+开源|代码公开、可以自己拿去改
