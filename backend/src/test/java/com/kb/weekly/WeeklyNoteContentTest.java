@@ -1,144 +1,87 @@
 package com.kb.weekly;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** 周报正文：两列信息表 + 一句话价值 + 推荐理由 + 适用人群；没有的字段整行/整段省略。 */
+/** 周报正文 V2：按普通人疑问排序的 8 节，折叠区放安装与技术信息。 */
 class WeeklyNoteContentTest {
 
-    private static WeeklyRepo github(String language, String updatedAt) {
-        return new WeeklyRepo("github", "cloudflare/security-audit-skill",
-                "https://github.com/cloudflare/security-audit-skill", 46184L, 12680, language,
-                "一种用于多阶段安全审计的编码代理技能，审计结果可机器读取。", updatedAt);
+    private static WeeklyRepo goView() {
+        return new WeeklyRepo("gitee", "dromara/go-view", "https://gitee.com/dromara/go-view",
+                16500L, null, "Vue", "拖拖拽拽拼出销售数据大屏", null, null, null);
+    }
+
+    private static String readme() {
+        return String.join("\n",
+                "# GoView",
+                "在线 demo：https://www.mtruning.club/",
+                "技术栈：Vue3 + TypeScript4 + Vite2 + NaiveUI + ECharts5",
+                "需要 Node 18，npm install 后 npm run dev",
+                "开源免费，可直接部署",
+                "");
     }
 
     @Test
-    @DisplayName("完整条目：信息表格 + 三句短评（含「按语言推断」标注）")
-    void rendersFullGithubNote() {
-        String markdown = WeeklyNoteContent.render(github("JavaScript", "2026-10-24T08:00:00Z"), "2026-W44", 
-                "一种用于多阶段安全审计的编码代理技能，审计结果可机器读取。", 1);
-        assertTrue(markdown.startsWith("# [GitHub] cloudflare/security-audit-skill\n\n"), markdown);
-        assertTrue(markdown.contains("| 项目信息 | |\n|---|---|\n"), markdown);
-        assertTrue(markdown.contains("| 本周新增 | **+12,680** ⭐ |"), markdown);
-        assertTrue(markdown.contains("| 总星 | 46.2k |"), markdown);
-        assertTrue(markdown.contains("| 语言 | JavaScript |"), markdown);
-        assertTrue(markdown.contains("| 最近更新 | 10-24 |"), markdown);
-        assertTrue(markdown.contains("| 本周榜位 | 第 1 名 |"), markdown);
-        assertTrue(markdown.contains("| 仓库地址 | https://github.com/cloudflare/security-audit-skill |"),
-                markdown);
-        assertTrue(markdown.contains("**一句话价值**：一种用于多阶段安全审计的编码代理技能，审计结果可机器读取。"),
-                markdown);
-        assertTrue(markdown.contains("**推荐理由**：本周新增 12,680 颗星，位列 GitHub 周榜第 1"), markdown);
-        assertTrue(markdown.contains("**适用人群**：前端与工具链开发者（**按语言推断，仅供参考**）。"), markdown);
-        assertFalse(markdown.contains("## 它是做什么的"), "不再用两个小标题占版面");
-        assertFalse(markdown.contains("未知"), markdown);
+    @DisplayName("8 节标题按普通人疑问顺序出现，旧主叙事标题不再出现")
+    void rendersEightSectionsInOrder() {
+        String markdown = WeeklyNoteContent.render(goView(), "2026-W49",
+                "不会写代码的运营，需要做一张销售数据大屏，拖拖拽拽就能拼出来。", 1,
+                "README 没给一键命令", readme(), "https://www.mtruning.club/");
+
+        String[] headings = {
+                "## ① 一句话场景", "## ② 成品长什么样", "## ③ 它替你省掉什么", "## ④ 你需要付出什么",
+                "## ⑤ 不适合谁", "## ⑥ 同类替代", "⑦ 想动手再看", "⑧ 技术栈与仓库信息",
+        };
+        int last = -1;
+        for (String heading : headings) {
+            int at = markdown.indexOf(heading);
+            assertTrue(at > last, "标题顺序错误: " + heading + "\n" + markdown);
+            last = at;
+        }
+        assertFalse(markdown.contains("## 0. 这是什么东西"), markdown);
+        assertFalse(markdown.contains("**一句话价值**："), markdown);
+        assertTrue(markdown.contains("2026-W49"), markdown);
+        assertTrue(markdown.contains("第 1 名"), markdown);
     }
 
     @Test
-    @DisplayName("首次收录（无周增）+ 无更新时间 + 无语言：这三行/段整行省略，不写占位")
-    void omitsMissingFields() {
-        WeeklyRepo repo = new WeeklyRepo("gitee", "dromara/Sa-Token", "https://gitee.com/dromara/Sa-Token",
-                49500L, null, null, "轻量级 Java 权限认证框架", null);
-        String markdown = WeeklyNoteContent.render(repo, "2026-W44", "轻量级 Java 权限认证框架", 1);
-        assertFalse(markdown.contains("本周新增"), "没有周增就不该有这一行: " + markdown);
-        assertFalse(markdown.contains("最近更新"), "没有更新时间就不该有这一行: " + markdown);
-        assertFalse(markdown.contains("语言"), "没有语言就不该有这一行: " + markdown);
-        assertFalse(markdown.contains("适用人群"), "语言未知就不输出适用人群: " + markdown);
-        assertFalse(markdown.contains("未知"), markdown);
-        assertFalse(markdown.contains("null"), markdown);
-        assertTrue(markdown.contains("**推荐理由**：首次收录，Gitee 榜第 1 位，下周起显示真实周增。"), markdown);
+    @DisplayName("go-view 示范：演示链接、大白话场景、术语解释、折叠区标注")
+    void rendersGoViewExample() {
+        String markdown = WeeklyNoteContent.render(goView(), "2026-W49",
+                "不会写代码的运营/行政/小老板，需要做一张销售数据大屏。", 1,
+                "README 没给一键命令", readme(), "https://www.mtruning.club/");
+
+        assertTrue(markdown.contains("https://www.mtruning.club/"), markdown);
+        assertTrue(markdown.contains("销售数据大屏"), markdown);
+        assertTrue(markdown.contains("不用它：自己从零做"), markdown);
+        assertTrue(markdown.contains("需部署"), markdown);
+        assertTrue(markdown.contains("开源版免费"), markdown);
+        assertTrue(markdown.contains("Vue 3，一个做网页界面的框架"), markdown);
+        assertTrue(markdown.contains("DataV"), markdown);
+        assertTrue(markdown.contains("本节仅给打算自己部署的人"), markdown);
+        assertTrue(markdown.contains("<details>"), markdown);
     }
 
     @Test
-    @DisplayName("一句话价值 ≤80 字、推荐理由 ≤60 字，超长截断加省略号")
-    void truncatesOneLinerAndReason() {
-        String longDescription = "这是一个非常长的项目描述".repeat(20);
-        WeeklyRepo repo = new WeeklyRepo("github", "a/b", "https://github.com/a/b", 1000L, 999999,
-                "Rust", longDescription, null);
-        String markdown = WeeklyNoteContent.render(repo, "2026-W44", longDescription, 2);
-        String valueLine = markdown.lines().filter(line -> line.startsWith("**一句话价值**"))
-                .findFirst().orElseThrow();
-        String reasonLine = markdown.lines().filter(line -> line.startsWith("**推荐理由**"))
-                .findFirst().orElseThrow();
-        assertTrue(valueLine.endsWith("…"), valueLine);
-        assertTrue(valueLine.codePointCount(0, valueLine.length())
-                <= WeeklyNoteContent.VALUE_LIMIT + "**一句话价值**：".length() + 1, valueLine);
-        // 推荐理由本身就很短，通常不需要截断；这里只保证不超过 60 字上限
-        assertTrue(reasonLine.codePointCount(0, reasonLine.length())
-                <= WeeklyNoteContent.REASON_LIMIT + "**推荐理由**：".length() + 1, reasonLine);
+    @DisplayName("没有 README 时写明确兜底句，不编造演示")
+    void fallsBackWithoutReadme() {
+        WeeklyRepo unknown = new WeeklyRepo("github", "a/b", "https://github.com/a/b", 0L, null,
+                null, null, null, null, null);
+        String markdown = WeeklyNoteContent.render(unknown, "2026-W49", null, 3, null, null, null);
+        assertTrue(markdown.contains("暂无演示，仅有代码"), markdown);
+        assertTrue(markdown.contains("README 未说明具体使用场景"), markdown);
+        assertTrue(markdown.contains("README 未说明它替代了什么"), markdown);
+        assertTrue(markdown.contains("未找到可靠同类信息，建议自行搜索"), markdown);
     }
 
     @Test
-    @DisplayName("适用人群按语言映射；未映射的语言返回 null（整行省略）")
-    void mapsAudienceByLanguage() {
-        assertEquals("Java 开发者", WeeklyNoteContent.audience("Java"));
-        assertEquals("前端与工具链开发者", WeeklyNoteContent.audience("JavaScript"));
-        assertEquals("前端与工具链开发者", WeeklyNoteContent.audience("typescript"));
-        assertEquals("Python 开发者", WeeklyNoteContent.audience("Python"));
-        assertEquals("Go 开发者", WeeklyNoteContent.audience("Go"));
-        assertEquals("Rust 开发者", WeeklyNoteContent.audience("Rust"));
-        assertNull(WeeklyNoteContent.audience("C++"));
-        assertNull(WeeklyNoteContent.audience(""));
-        assertNull(WeeklyNoteContent.audience(null));
-    }
-
-    @Test
-    @DisplayName("更新时间解析：ISO / 纯日期 → MM-dd；垃圾值 → null（整行省略）")
-    void parsesUpdatedAt() {
-        assertEquals("10-24", WeeklyNoteContent.monthDay("2026-10-24T08:00:00Z"));
-        assertEquals("10-10", WeeklyNoteContent.monthDay("2026-10-10"));
-        assertNull(WeeklyNoteContent.monthDay(""));
-        assertNull(WeeklyNoteContent.monthDay(null));
-        assertNull(WeeklyNoteContent.monthDay("昨天"));
-    }
-
-    @Test
-    @DisplayName("没有描述时「一句话价值」整段省略")
-    void omitsValueWhenNoDescription() {
-        WeeklyRepo repo = new WeeklyRepo("github", "a/b", "https://github.com/a/b", 10L, 5, "Go", null, null);
-        String markdown = WeeklyNoteContent.render(repo, "2026-W44", null, 3);
-        assertFalse(markdown.contains("一句话价值"), markdown);
-        assertTrue(markdown.contains("**推荐理由**：本周新增 5 颗星，位列 GitHub 周榜第 3；Go 技术栈"), markdown);
-    }
-
-    @Test
-    @DisplayName("同一输入渲染两次完全一致")
+    @DisplayName("相同输入产生相同正文（纯函数）")
     void isDeterministic() {
-        String first = WeeklyNoteContent.render(github("Java", "2026-10-24T08:00:00Z"), "2026-W44", "描述。", 1);
-        String second = WeeklyNoteContent.render(github("Java", "2026-10-24T08:00:00Z"), "2026-W44", "描述。", 1);
-        assertEquals(first, second);
-    }
-
-    @Test
-    @DisplayName("表格行只放有值的字段，顺序固定")
-    void tableRowOrder() {
-        Map<String, String> rows = WeeklyNoteContent.tableRows(github("Go", "2026-10-24T08:00:00Z"), 2);
-        assertEquals(java.util.List.of("本周新增", "总星", "语言", "最近更新", "本周榜位", "仓库地址"),
-                java.util.List.copyOf(rows.keySet()));
-    }
-
-    @Test
-    @DisplayName("4 参重载不追加教程；5 参把教程接在正文末尾")
-    void appendsTutorialOnlyWhenGiven() {
-        String without = WeeklyNoteContent.render(github("Go", "2026-10-24T08:00:00Z"), "2026-W44", "描述。", 1);
-        assertFalse(without.contains(RepoTutorial.HEADING), without);
-        String with = WeeklyNoteContent.render(github("Go", "2026-10-24T08:00:00Z"), "2026-W44", "描述。", 1,
-                RepoTutorial.HEADING + "\n\n正文");
-        assertTrue(with.contains(RepoTutorial.HEADING), with);
-        assertTrue(with.trim().endsWith("正文"), "教程要接在正文末尾");
-    }
-
-    @Test
-    @DisplayName("教程为空：与 4 参输出完全一致（不留空行）")
-    void blankTutorialKeepsOutput() {
-        String four = WeeklyNoteContent.render(github("Go", "2026-10-24T08:00:00Z"), "2026-W44", "描述。", 1);
-        String five = WeeklyNoteContent.render(github("Go", "2026-10-24T08:00:00Z"), "2026-W44", "描述。", 1, "  ");
-        assertEquals(four, five);
+        String a = WeeklyNoteContent.render(goView(), "2026-W49", "描述。", 1, "命令", readme(), null);
+        String b = WeeklyNoteContent.render(goView(), "2026-W49", "描述。", 1, "命令", readme(), null);
+        assertTrue(a.equals(b));
     }
 }

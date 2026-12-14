@@ -263,9 +263,10 @@ public class WeeklyService {
             for (int index : pending) {
                 WeeklyRepo repo = all.get(index);
                 String title = titleOf(repo);
-                String tutorial = tutorialOf(repo, descriptions.get(index), readmes.get(ReadmeFetcher.key(repo)));
+                ReadmeFetcher.Result readme = readmes.get(ReadmeFetcher.key(repo));
+                String tutorial = tutorialOf(repo, descriptions.get(index), readme);
                 String content = WeeklyNoteContent.render(repo, isoWeek, descriptions.get(index),
-                        rankOf(index, github.size()), tutorial);
+                        rankOf(index, github.size()), tutorial, readme == null ? null : readme.markdown(), null);
                 NoteDetail note = noteService.create(userId, spaceId,
                         new CreateNoteRequest(weekId, title, content));
                 List<String> tags = properties.getTags();
