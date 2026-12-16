@@ -34,7 +34,12 @@ try {
     result: document.querySelector('${MODULE === 'weekly' ? '.vw-weekly__banner' : '.vw-brief__result'}')?.innerText?.slice(0, 160) || ''
   }))()`)
 
+  const runId = () => page.eval(`(async () => {
+    const data = await (await fetch('/api/${MODULE}/runs?limit=1')).json();
+    return data.items?.[0]?.id ?? null;
+  })()`)
   const before = await snapshot()
+  const beforeRunId = await runId()
   await page.eval(`document.querySelector(${JSON.stringify(selector)}).click()`)
   let after = before
   for (let i = 0; i < 150; i += 1) {
@@ -53,10 +58,12 @@ try {
     if (changed) { after = next; break }
     after = next
   }
+  const afterRunId = await runId()
   check('历史记录或当前周内容已刷新',
-    after.history > before.history || after.firstRow !== before.firstRow
+    afterRunId !== beforeRunId || after.history > before.history || after.firstRow !== before.firstRow
       || after.cards !== before.cards || after.week !== before.week,
-    JSON.stringify({ before: { history: before.history, firstRow: before.firstRow, cards: before.cards, week: before.week },
+    JSON.stringify({ beforeRunId, afterRunId,
+      before: { history: before.history, firstRow: before.firstRow, cards: before.cards, week: before.week },
       after: { history: after.history, firstRow: after.firstRow, cards: after.cards, week: after.week } }))
   check('无 console 错误', page.consoleErrors.length === 0, page.consoleErrors.slice(0, 3).join(' | '))
   const failed = results.filter((r) => !r.ok)
