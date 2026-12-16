@@ -72,7 +72,7 @@ class WeeklyNoteContentTest {
                 null, null, null, null, null);
         String markdown = WeeklyNoteContent.render(unknown, "2026-W49", null, 3, null, null, null);
         assertTrue(markdown.contains("暂无演示，仅有代码"), markdown);
-        assertTrue(markdown.contains("README 未说明具体使用场景"), markdown);
+        assertTrue(markdown.contains("README 未提供具体使用场景"), markdown);
         assertTrue(markdown.contains("README 未说明它替代了什么"), markdown);
         assertTrue(markdown.contains("未找到可靠同类信息，建议自行搜索"), markdown);
     }

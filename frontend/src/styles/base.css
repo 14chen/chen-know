@@ -2,6 +2,29 @@
    基础层：reset、排版、滚动条、可达性
    ========================================================================== */
 
+/* 周报 V2 正文折叠区：阅读态由 CodeMirror widget 渲染，编辑态仍是原文 */
+.cm-kb-details {
+  margin: var(--sp-2) 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-subtle);
+}
+
+.cm-kb-details summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: var(--fs-xs);
+}
+
+.cm-kb-details-body {
+  margin-top: var(--sp-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
 *,
 *::before,
 *::after {

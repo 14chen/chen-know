@@ -300,8 +300,9 @@ class WeeklyApiTest {
         assertTrue(snapshots.count(spaceId) >= 10, "快照应有 10 个仓库: " + snapshots.count(spaceId));
         assertEquals(java.util.Optional.of(12680L), snapshots.starsAtOrBefore(spaceId, "github",
                 "cloudflare/security-audit-skill", "2999-12-31T00:00:00Z"));
-        assertTrue(notes.stream().anyMatch(note -> String.valueOf(note.get("content"))
-                .contains("首次收录")), "首次收录的源要在推荐理由里说明，而不是写占位");
+        assertTrue(notes.stream().allMatch(note -> String.valueOf(note.get("content"))
+                        .contains("## ① 一句话场景")),
+                "V2 模板：每篇都要有按普通人疑问排序的 8 节");
 
         // 运行记录：按本次 runId 精确校验（不依赖列表顺序，别的用例可能也在跑）
         long runId = jdbc.queryForObject("SELECT MAX(id) FROM weekly_runs WHERE space_id = ?",

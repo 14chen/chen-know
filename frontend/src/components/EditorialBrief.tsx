@@ -24,16 +24,18 @@ export function SourceMark({ text, facts }: { text: string; facts: string[] }) {
   )}</>
 }
 
-export default function EditorialBrief({ note, tone = 'default', label = '编辑按语' }: {
+export default function EditorialBrief({ note, tone = 'default', label = '编辑按语', essence }: {
   note?: EditorialNote | null
   tone?: 'default' | 'compact'
   label?: string
+  essence?: string | null
 }) {
-  if (!note?.fromSource || !note.essence) return null
+  const shown = essence && essence.trim() ? essence.trim() : note?.essence
+  if (!note?.fromSource || !shown) return null
   return (
     <div className={`kb-editorial${tone === 'compact' ? ' kb-editorial--compact' : ''}`}>
       <div className="kb-editorial__label">{label}</div>
-      <p className="kb-editorial__essence"><SourceMark text={note.essence} facts={note.citedFacts} /></p>
+      <p className="kb-editorial__essence"><SourceMark text={shown} facts={note.citedFacts} /></p>
       {note.citedFacts.length > 0 ? (
         <ul className="kb-editorial__facts" aria-label="原文圈点">
           {note.citedFacts.slice(0, 4).map((fact) => (

@@ -1,3 +1,4 @@
+JavaScript|网页脚本语言，浏览器里跑的那种
 Vue|Vue 3，一个做网页界面的框架
 Vue3|Vue 3，一个做网页界面的框架
 TypeScript|带类型检查的 JavaScript，能少写 bug

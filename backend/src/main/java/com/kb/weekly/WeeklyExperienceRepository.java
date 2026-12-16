@@ -22,6 +22,16 @@ public class WeeklyExperienceRepository {
             Integer openIssues, Integer forks) {
 
         /** 周报卡片的编辑按语：只用已有字段拼出可核对的一句话，不写回笔记正文。 */
+        /** 网页卡片的「一句话场景」，直接来自本项目结构化字段，不复用旧的一句话价值逻辑。 */
+        @JsonProperty("scene")
+        public String scene() {
+            String growth = weeklyStars == null ? "首次进榜，周增基线建立中"
+                    : "本周新增 " + weeklyStars + " 颗星";
+            return "做" + (theme == null || theme.isBlank() ? "开源项目" : theme)
+                    + "相关工作时，" + repo + " 值得一看：" + growth
+                    + "，位列 " + source + " 榜第 " + rank + " 名。";
+        }
+
         @JsonProperty("editorial")
         public com.kb.common.EditorialVoice.EditorialNote editorial() {
             String summary = (weeklyStars == null ? "" : "本周新增 " + weeklyStars + " 颗星，")

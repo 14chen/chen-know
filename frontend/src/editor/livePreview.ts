@@ -27,7 +27,7 @@ import {
   EditorView,
   ViewPlugin,
   type ViewUpdate,
-  type WidgetType,
+  WidgetType,
 } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { safeExternalUrl } from '@/components/Linkify'
@@ -700,10 +700,65 @@ const linkKeyHandler = EditorView.domEventHandlers({
   },
 })
 
+/** 把 V2 周报正文里的 <details> 区块换成原生可折叠组件（只改阅读态 DOM，不改文档字节） */
+class DetailsWidget extends WidgetType {
+  private readonly summary: string
+  private readonly body: string
+
+  constructor(summary: string, body: string) {
+    super()
+    this.summary = summary
+    this.body = body
+  }
+
+  eq(other: DetailsWidget): boolean {
+    return other.summary === this.summary && other.body === this.body
+  }
+
+  toDOM(): HTMLElement {
+    const details = document.createElement('details')
+    details.className = 'cm-kb-details'
+    const summary = document.createElement('summary')
+    summary.textContent = this.summary
+    details.appendChild(summary)
+    const content = document.createElement('div')
+    content.className = 'cm-kb-details-body'
+    content.textContent = this.body
+    details.appendChild(content)
+    return details
+  }
+}
+
+const DETAILS_BLOCK = /<details>\s*<summary>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/g
+
+function buildDetailsDecorations(state: EditorState): DecorationSet {
+  if (state.facet(EditorView.editable)) return Decoration.none
+  const ranges: Range<Decoration>[] = []
+  const text = state.doc.toString()
+  DETAILS_BLOCK.lastIndex = 0
+  let match: RegExpExecArray | null
+  while ((match = DETAILS_BLOCK.exec(text)) !== null) {
+    // 替换跨行区块只能由 StateField 提供，ViewPlugin 会被 CodeMirror 拒绝
+    ranges.push(Decoration.replace({
+      widget: new DetailsWidget(match[1].trim(), match[2].trim()),
+      block: true,
+    }).range(match.index, match.index + match[0].length))
+  }
+  return Decoration.set(ranges, true)
+}
+
+const detailsField = StateField.define<DecorationSet>({
+  create: (state) => buildDetailsDecorations(state),
+  update: (set, transaction) => transaction.docChanged || transaction.reconfigured
+    ? buildDetailsDecorations(transaction.state) : set,
+  provide: (field) => EditorView.decorations.from(field),
+})
+
 export function livePreview(cfg: LivePreviewConfig): Extension {
   return [
     linkClickHandler,
     linkKeyHandler,
+    detailsField,
     ViewPlugin.fromClass(
     class {
       decorations: DecorationSet

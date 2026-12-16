@@ -70,6 +70,7 @@ interface ProjectWeek {
   theme: string
   url: string
   editorial?: EditorialNote | null
+  scene?: string | null
 }
 
 interface WeekDetail {
@@ -110,6 +111,7 @@ interface WeeklyCard {
   rank: number
   url: string | null
   editorial?: EditorialNote | null
+  scene?: string | null
 }
 
 /* ---------------------------------------------------------------- 视图 */
@@ -172,6 +174,7 @@ export default function WeeklyView({ ctx }: ViewProps) {
         rank: project.rank,
         url: project.url || null,
         editorial: project.editorial,
+        scene: project.scene,
       })))
       setStatus('ready')
       return latest
@@ -515,7 +518,7 @@ function RepoGroup({ title, items, ctx }: { title: string; items: WeeklyCard[]; 
                   </span>
                 ) : null}
               </button>
-              <EditorialBrief note={card.editorial} tone="compact" label="一句话场景" />
+              <EditorialBrief note={card.editorial} tone="compact" label="一句话场景" essence={card.scene} />
               {card.url ? (
                 <a className="vw-weekly__card-source" href={card.url} target="_blank"
                   rel="noopener noreferrer" title={`查看原文：${card.url}`}>看仓库</a>

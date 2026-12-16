@@ -39,6 +39,32 @@ class WeeklyTemplateFieldsTest {
     }
 
     @Test
+    @DisplayName("README 中的场景/替代/命令被抽取，不靠模板句填空")
+    void usesReadmeSectionsInsteadOfTemplates() {
+        String readme = String.join("\n",
+                "## 使用场景",
+                "做销售数据大屏，拖拖拽拽就能拼出来，不用写代码。",
+                "## 同类替代",
+                "- DataV（商业）",
+                "- 积木报表",
+                "npm install 然后 npm run dev",
+                "");
+        WeeklyTemplateFields.WeeklyTemplate t = WeeklyTemplateFields.compose(
+                repo(), "", readme, null, null);
+        assertTrue(t.scene().contains("摘自 README"), t.scene());
+        assertTrue(t.scene().contains("销售数据大屏"), t.scene());
+        assertTrue(t.alternatives().stream().anyMatch(alt -> alt.contains("DataV") && !alt.contains("待核实")),
+                t.alternatives().toString());
+        assertTrue(t.setup().contains("推断"), t.setup());
+    }
+
+    @Test
+    @DisplayName("词典未命中的术语明确标释义待补")
+    void marksUnknownTerm() {
+        assertTrue(WeeklyTemplateFields.explain("Rust · 100 星").contains("Rust（释义待补）"));
+    }
+
+    @Test
     @DisplayName("没有任何 README 信息时使用明确兜底句，不编造")
     void fallsBackWithoutHints() {
         WeeklyRepo noLanguage = new WeeklyRepo("github", "a/b", "https://github.com/a/b", 0L, null,

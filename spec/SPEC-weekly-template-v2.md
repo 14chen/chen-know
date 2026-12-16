@@ -111,7 +111,19 @@ public record WeeklyTemplate(String scene, String demo, String saved, String cos
 - SaaS 收费状态实时探测（只标【待核实】）。
 - 英文模板。
 
-## 13. Open Questions / Assumptions
+## 13. V2 后续 7 项优化（2026-12-16 实施）
+
+1. 阅读态 `<details>` 用 CodeMirror StateField 渲染为原生可折叠组件，编辑态仍保留原文；解决「折叠区只是源码标签」的问题。
+2. 网页卡片的「一句话场景」改用 API 的 `scene` 字段（来自项目结构化字段），不再复用旧 `editorial.essence`。
+3. `scene` / `saved` / `notFor` 优先从 README 的「使用场景 / 替代 / 不适合」段落抽取；抽不到写「README 未提供具体场景」，不再用模板句伪装项目洞察。
+4. 术语词典未命中时输出「术语（释义待补）」，明确缺口而非编造解释。
+5. 演示链接支持 README 的 `homepage` / 官网 / 项目主页 / 首屏图片；**GitHub/Gitee API 的 homepage 字段仍未接入**（WeeklyRepo 没有该字段，改动面较大，留作后续）。
+6. 同类替代优先抽 README 的 Alternatives 段；无证据时静态候选加【待核实】。
+7. 上手时间从 README 命令推断（docker → 5–10 分钟，npm → 10–20 分钟），并标注「推断」。
+
+视觉对照：`docs/images/weekly-template-before/` 与 `docs/images/weekly-template-after/`（由 `tools/verify/weekly-visual-capture.mjs` 生成）。
+
+## 14. Open Questions / Assumptions
 
 1. 假设新模板**写进周报笔记正文**（你明确要求“内容格式更改”，覆盖之前“正文格式冻结”的约定）；段落标题将按新 8 节定义。若仍需保留旧正文结构，请纠正，改为只改视图。
 2. 假设历史周报不回填，仅新生成内容用 V2。

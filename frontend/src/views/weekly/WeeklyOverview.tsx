@@ -18,6 +18,7 @@ interface Project {
   totalStars: number | null; weeklyStars: number | null; language: string | null
   rank: number; theme: string; openIssues: number | null; forks: number | null
   editorial?: EditorialNote | null
+  scene?: string | null
 }
 interface Highlight { project: Project; keyPoints: string[]; whyItMatters: string | null; risks: string | null; aiGenerated: boolean }
 interface Detail { isoWeek: string; projects: Project[]; highlights: Highlight[]; themes: Record<string, number> }
@@ -235,7 +236,7 @@ export default function WeeklyOverview({ ctx, refreshKey = 0 }: {
               <Button size="sm" variant="ghost" onClick={() => setSelected(null)}>关闭</Button>
             </div>
             <p className="vw-weekly__faint">{selected.source} · 第 {selected.rank} 名 · {selected.theme}</p>
-            <EditorialBrief note={selected.editorial} tone="compact" label="一句话场景" />
+            <EditorialBrief note={selected.editorial} tone="compact" label="一句话场景" essence={selected.scene} />
             {selected.totalStars != null ? <p>总星 {selected.totalStars.toLocaleString()}</p> : null}
             {selected.openIssues != null ? <p>开放 issue / PR：{selected.openIssues.toLocaleString()}</p> : null}
             {selected.forks != null ? <p>fork：{selected.forks.toLocaleString()}</p> : null}
