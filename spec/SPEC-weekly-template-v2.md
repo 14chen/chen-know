@@ -1,6 +1,6 @@
 # Spec: 开源周报内容模板 V2（按普通人疑问排序）
 
-Status: proposed
+Status: implemented (2026-12-16) — 字段抽取 / 8 节模板 / 教程降级 / 视图标签均已落地并验证
 
 ## 1. Objective
 
@@ -100,10 +100,10 @@ public record WeeklyTemplate(String scene, String demo, String saved, String cos
 
 ## 11. Success Criteria
 
-- [ ] 8 节顺序、标题、语义与本文一致，go-view 示范输出符合用户示例。
-- [ ] 三个新字段有单测与真实数据验证，抽不到时兜底明确。
-- [ ] 术语有大白话解释，跨专业读者能读懂。
-- [ ] 后端全量测试、前端门禁、CDP 验收通过。
+- [x] 8 节顺序、标题、语义与本文一致，go-view 示范输出符合用户示例。
+- [x] 三个新字段有单测与真实数据验证，抽不到时兜底明确。
+- [x] 术语有大白话解释，跨专业读者能读懂。
+- [x] 后端全量测试、前端门禁、CDP 验收通过。
 
 ## 12. Out of Scope (Deferred)
 
